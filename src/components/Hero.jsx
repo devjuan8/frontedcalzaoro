@@ -12,11 +12,11 @@ function Hero() {
       />
       <div className="absolute inset-0 bg-black/55 md:bg-transparent md:bg-gradient-to-r md:from-black/80 md:via-black/45 md:to-transparent" />
 
-      <div className="relative z-10 flex h-full flex-col justify-end px-6 pb-12 sm:px-12 sm:pb-16 lg:justify-center lg:px-20 lg:pb-0">
+      <div className="relative z-10 flex h-full flex-col justify-center px-6 pt-24 pb-12 sm:px-12 md:py-0 lg:px-20">
         <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-[#E6C785]">
           Final de temporada
         </p>
-        <h1 className="max-w-xl font-serif text-5xl font-medium leading-[0.95] tracking-tight text-white drop-shadow-sm sm:text-6xl md:text-7xl">
+        <h1 className="max-w-xl font-serif text-4xl font-medium leading-[0.95] tracking-tight text-white drop-shadow-sm sm:text-5xl md:text-7xl">
           Hasta 50% off
         </h1>
         <p className="mt-5 max-w-md text-sm font-light leading-relaxed text-white/90 sm:text-base">

@@ -75,14 +75,14 @@ function Footer() {
         href="https://wa.me/573022815927"
         target="_blank"
         rel="noopener noreferrer"
-        className="group fixed bottom-5 right-5 z-50 flex items-center"
+        className="group fixed bottom-4 right-4 z-50 flex items-center sm:bottom-6 sm:right-6"
         aria-label="WhatsApp"
       >
-        <span className="pointer-events-none mr-3 translate-x-1 bg-ink px-3 py-1.5 text-[11px] uppercase tracking-[0.16em] text-white opacity-0 shadow-soft transition-all duration-300 ease-out group-hover:translate-x-0 group-hover:opacity-100">
+        <span className="pointer-events-none mr-3 hidden translate-x-1 bg-ink px-3 py-1.5 text-[11px] uppercase tracking-[0.16em] text-white opacity-0 shadow-soft transition-all duration-300 ease-out group-hover:translate-x-0 group-hover:opacity-100 sm:inline">
           Escríbenos
         </span>
-        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#1f3d2b] text-white shadow-soft transition-all duration-300 ease-out group-hover:bg-[#163024]">
-          <FaWhatsapp className="text-xl" />
+        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#1f3d2b] text-white shadow-soft transition-all duration-300 ease-out group-hover:bg-[#163024] sm:h-14 sm:w-14">
+          <FaWhatsapp className="text-xl sm:text-2xl" />
         </span>
       </a>
     </footer>

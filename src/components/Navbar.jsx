@@ -390,12 +390,17 @@ function Navbar({ onCategoryNav, onOpenProduct }) {
   return (
     <header className={`fixed left-0 top-0 z-[9999] w-full transition-all duration-300 ease-out ${scrolled ? 'shadow-[0_1px_0_rgba(17,17,17,0.06)]' : ''}`}>
       <div className="flex h-8 items-center justify-center bg-ink px-4 text-center">
-        <p className="truncate text-[10px] font-medium uppercase tracking-[0.22em] text-white sm:text-[11px]">
+        <p className="text-[10px] font-medium uppercase tracking-wider text-white sm:hidden">
+          Envíos a todo el país
+          <span className="mx-1.5 text-gold">·</span>
+          Pedidos por WhatsApp
+        </p>
+        <p className="hidden truncate text-[11px] font-medium uppercase tracking-[0.22em] text-white sm:block">
           Nueva colección disponible
-          <span className="mx-2 text-gold sm:mx-3">·</span>
+          <span className="mx-3 text-gold">·</span>
           <span className="text-gold">Pedidos por WhatsApp</span>
-          <span className="mx-2 hidden text-gold sm:mx-3 sm:inline">·</span>
-          <span className="hidden sm:inline">Envíos a todo el país</span>
+          <span className="mx-3 text-gold">·</span>
+          Envíos a todo el país
         </p>
       </div>
 

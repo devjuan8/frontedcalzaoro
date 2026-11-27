@@ -10,7 +10,7 @@ const items = [
 function ValueStrip() {
   return (
     <section className="border-y border-black/[0.06] bg-cream" aria-label="Propuesta de valor">
-      <ul className="mx-auto grid w-full max-w-[1440px] grid-cols-2 gap-x-6 gap-y-8 px-4 py-8 sm:px-6 md:grid-cols-4 md:py-10 lg:px-10 xl:px-12 2xl:max-w-[1600px]">
+      <ul className="mx-auto grid w-full max-w-[1440px] grid-cols-2 gap-x-6 gap-y-8 px-4 py-8 pr-20 sm:px-6 md:grid-cols-4 md:py-10 lg:px-10 xl:px-12 2xl:max-w-[1600px]">
         {items.map(({ icon: Icon, title, text }) => (
           <li key={title} className="flex items-start gap-3">
             <Icon className="mt-0.5 h-5 w-5 shrink-0 text-gold" strokeWidth={1.5} aria-hidden="true" />
