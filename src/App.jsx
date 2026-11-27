@@ -196,6 +196,30 @@ function App() {
     }, 100)
   }
 
+  const irACategoria = (categoriaId) => {
+    const id = String(categoriaId)
+    for (const raiz of mainCategories) {
+      if (String(raiz._id) === id) {
+        handleCategoryNav(raiz)
+        return
+      }
+      for (const sub of raiz.subcategories || []) {
+        if (String(sub._id) === id) {
+          handleCategoryNav(raiz, sub)
+          return
+        }
+        for (const hoja of sub.subcategories || []) {
+          if (String(hoja._id) === id) {
+            handleCategoryNav(raiz, sub, hoja)
+            return
+          }
+        }
+      }
+    }
+    navigate('/')
+    setSelectedCategory(null)
+  }
+
   const abrirProducto = (product) => {
     const id = product?._id || product?.id
     if (!id) return
@@ -244,6 +268,7 @@ function App() {
             productoId={detalleMatch.params.id}
             productos={productos}
             categoriasMap={mapaCategorias}
+            onIrACategoria={irACategoria}
           />
         ) : enCatalogo ? (
           <Catalogo

@@ -151,8 +151,8 @@ function getAllCategoryIds(cat, categoriasMap) {
 }
 
 function CategoryLanding({ category, onBack, initialSub, initialSubSub }) {
-  const [selectedSub, setSelectedSub] = useState(null)
-  const [selectedSubSub, setSelectedSubSub] = useState(null)
+  const [selectedSub, setSelectedSub] = useState(initialSub || null)
+  const [selectedSubSub, setSelectedSubSub] = useState(initialSubSub || null)
   const [productos, setProductos] = useState([])
   const [categoriasMap, setCategoriasMap] = useState({})
   const [cargando, setCargando] = useState(true)

@@ -33,7 +33,7 @@ function cadenaCategoria(producto, categoriasMap) {
     if (vistos.has(id)) break
     vistos.add(id)
     const nodo = categoriasMap?.[id] || actual
-    if (nodo?.nombre) ruta.unshift(nodo.nombre)
+    if (nodo?.nombre) ruta.unshift({ _id: id, nombre: nodo.nombre })
     const padreId = nodo?.padre?._id || nodo?.padre
     if (!padreId || !categoriasMap?.[String(padreId)]) break
     actual = categoriasMap[String(padreId)]
@@ -63,7 +63,7 @@ function opcionesTalla(producto, categoriasMap) {
       agotada: manejaStock && conTalla.filter((v) => String(v.talla) === talla).every((v) => Number(v.stock) <= 0),
     }))
   }
-  const publico = publicoDe(cadenaCategoria(producto, categoriasMap))
+  const publico = publicoDe(cadenaCategoria(producto, categoriasMap).map((nodo) => nodo.nombre))
   if (!RANGOS[publico]) return []
   return RANGOS[publico].map((talla) => ({ talla, agotada: false }))
 }
@@ -75,7 +75,7 @@ function fotosDe(producto) {
   return [...new Set(lista.filter((src) => typeof src === 'string' && src))]
 }
 
-function ProductDetail({ productoId, productos, categoriasMap }) {
+function ProductDetail({ productoId, productos, categoriasMap, onIrACategoria }) {
   const { addToCart } = useCart()
   const [remoto, setRemoto] = useState(null)
   const [estado, setEstado] = useState('cargando')
@@ -149,7 +149,7 @@ function ProductDetail({ productoId, productos, categoriasMap }) {
   }
 
   const ruta = cadenaCategoria(producto, categoriasMap)
-  const migas = ruta.length > 2 ? ruta.slice(-2) : ruta
+  const volverA = ruta[ruta.length - 1]
   const fotos = fotosDe(producto)
   const foto = fotos[fotoActiva] || fotos[0]
   const tallas = opcionesTalla(producto, categoriasMap)
@@ -222,12 +222,25 @@ function ProductDetail({ productoId, productos, categoriasMap }) {
 
   return (
     <article className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-10 lg:py-12 xl:px-12 2xl:max-w-[1600px]">
+      <button
+        type="button"
+        onClick={() => (volverA ? onIrACategoria?.(volverA._id) : window.history.back())}
+        className="mb-6 bg-transparent text-xs uppercase tracking-wider text-neutral-600 transition-colors duration-300 ease-out hover:text-[#111111]"
+      >
+        ← Volver{volverA ? ` a ${volverA.nombre}` : ''}
+      </button>
       <nav aria-label="Miga de pan" className="mb-8 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] uppercase tracking-[0.14em] text-neutral-400">
         <Link to="/" className="transition-colors duration-300 hover:text-[#111111]">Inicio</Link>
-        {migas.map((nombre) => (
-          <span key={nombre} className="inline-flex items-center gap-2">
+        {ruta.map((nodo) => (
+          <span key={nodo._id} className="inline-flex items-center gap-2">
             <span aria-hidden="true">/</span>
-            <span>{nombre}</span>
+            <button
+              type="button"
+              onClick={() => onIrACategoria?.(nodo._id)}
+              className="bg-transparent uppercase tracking-[0.14em] transition-colors duration-300 hover:text-[#111111]"
+            >
+              {nodo.nombre}
+            </button>
           </span>
         ))}
         <span className="inline-flex items-center gap-2 text-[#111111]">
