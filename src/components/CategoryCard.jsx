@@ -1,28 +1,84 @@
 import { useState, useEffect, useRef } from 'react'
-import zapatoImg from '../assets/zapato.jpg'
-import accesoriosImg from '../assets/accesorios.jpeg'
-import hogarImg from '../assets/hogar.jpeg'
-import { FaChevronLeft, FaChevronRight } from 'react-icons/fa'
+import { ChevronLeft, ChevronRight, ArrowRight, ShoppingBag } from 'lucide-react'
 
-function ProductCarousel({ images, alt }) {
+const UPRIGHT_SANDAL = '1752613735788_1000050687'
+
+const frameClass = 'isolate flex h-full w-full items-center justify-center overflow-hidden bg-[#F5F5F5] p-8 transition-colors duration-300 hover:bg-[#EFEFEF] group-hover:bg-[#EFEFEF] md:p-10'
+
+function imageFrameClass(src) {
+  const upright = typeof src === 'string' && src.includes(UPRIGHT_SANDAL)
+  return [
+    'h-full w-full max-h-[80%] max-w-[80%] object-contain object-center mix-blend-multiply transition-[opacity,transform] duration-300',
+    upright ? 'rotate-[-90deg] scale-90 group-hover:scale-105' : 'group-hover:scale-105',
+  ].join(' ')
+}
+
+function MarcoVacio() {
+  return (
+    <div className="flex h-full w-full items-center justify-center">
+      <ShoppingBag className="h-10 w-10 text-neutral-300" strokeWidth={1.25} />
+    </div>
+  )
+}
+
+function FotoCategoria({ src, alt }) {
+  const [vista, setVista] = useState({ src, lista: false, fallo: false })
+  if (vista.src !== src) setVista({ src, lista: false, fallo: false })
+  const lista = vista.lista && vista.src === src
+  const fallo = vista.fallo && vista.src === src
+
+  if (!src || fallo) return <MarcoVacio />
+
+  return (
+    <>
+      <div
+        className={`pointer-events-none absolute inset-0 bg-neutral-200/70 transition-opacity duration-300 ${lista ? 'opacity-0' : 'animate-pulse opacity-100'}`}
+        aria-hidden="true"
+      />
+      <img
+        src={src}
+        alt={alt || 'Imagen producto'}
+        loading="lazy"
+        decoding="async"
+        onLoad={() => setVista((actual) => ({ ...actual, lista: true }))}
+        onError={() => setVista((actual) => ({ ...actual, fallo: true }))}
+        className={`${imageFrameClass(src)} ${lista ? 'opacity-100' : 'opacity-0'}`}
+      />
+    </>
+  )
+}
+
+function ProductCarousel({ images, alt, cargando }) {
   const [index, setIndex] = useState(0)
   const intervalRef = useRef(null)
+  const lista = images || []
+  const firma = lista.join('|')
 
   useEffect(() => {
-    if (!images || images.length <= 1) return
+    setIndex(0)
+  }, [firma])
+
+  useEffect(() => {
+    if (lista.length <= 1) return undefined
     intervalRef.current = setInterval(() => {
-      setIndex(prev => (prev + 1) % images.length)
+      setIndex(prev => (prev + 1) % lista.length)
     }, 5000)
     return () => clearInterval(intervalRef.current)
-  }, [images])
+  }, [firma, lista.length])
 
-  if (!images || images.length === 0) {
+  if (cargando && lista.length === 0) {
     return (
-      <img
-        src={zapatoImg}
-        alt={alt || "Sin imagen"}
-        className="w-full h-full object-cover object-center transition-all duration-500 group-hover:scale-110 group-hover:brightness-110"
-      />
+      <div className={`relative ${frameClass}`}>
+        <div className="absolute inset-0 animate-pulse bg-neutral-200/70" />
+      </div>
+    )
+  }
+
+  if (lista.length === 0) {
+    return (
+      <div className={`relative ${frameClass}`}>
+        <MarcoVacio />
+      </div>
     )
   }
 
@@ -38,84 +94,68 @@ function ProductCarousel({ images, alt }) {
   }
 
   return (
-    <div className="relative w-full h-full overflow-hidden rounded-2xl">
-      <img
-        src={images[index]}
-        alt={alt || "Imagen producto"}
-        className="w-full h-full object-contain object-center transition-all duration-700 group-hover:scale-110 group-hover:brightness-105 rounded-2xl bg-white"
-      />
+    <div className={`relative ${frameClass}`}>
+      <FotoCategoria key={images[index]} src={images[index]} alt={alt} />
       {images.length > 1 && (
         <>
           <button
-            className="absolute left-3 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-gold text-black hover:text-white rounded-full p-2.5 shadow-lg transition-all duration-300 hover:scale-110 hover:shadow-xl backdrop-blur-sm"
+            className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center border border-black/10 bg-white/80 text-ink opacity-100 backdrop-blur-sm transition-all duration-300 ease-out hover:bg-white md:opacity-0 md:group-hover:opacity-100"
             onClick={handlePrev}
             aria-label="Anterior"
             type="button"
           >
-            <FaChevronLeft className="text-sm" />
+            <ChevronLeft className="h-4 w-4" strokeWidth={1.5} />
           </button>
           <button
-            className="absolute right-3 top-1/2 -translate-y-1/2 bg-white/90 hover:bg-gold text-black hover:text-white rounded-full p-2.5 shadow-lg transition-all duration-300 hover:scale-110 hover:shadow-xl backdrop-blur-sm"
+            className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center border border-black/10 bg-white/80 text-ink opacity-100 backdrop-blur-sm transition-all duration-300 ease-out hover:bg-white md:opacity-0 md:group-hover:opacity-100"
             onClick={handleNext}
             aria-label="Siguiente"
             type="button"
           >
-            <FaChevronRight className="text-sm" />
+            <ChevronRight className="h-4 w-4" strokeWidth={1.5} />
           </button>
+          <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5">
+            {images.map((_, i) => (
+              <span
+                key={i}
+                className={`h-px transition-all duration-300 ${i === index ? 'w-5 bg-ink' : 'w-3 bg-ink/30'}`}
+              />
+            ))}
+          </div>
         </>
-      )}
-      {/* Indicador de imágenes */}
-      {images.length > 1 && (
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5">
-          {images.map((_, i) => (
-            <div
-              key={i}
-              className={`w-2 h-2 rounded-full transition-all duration-300 ${
-                i === index ? 'bg-gold scale-125' : 'bg-white/60'
-              }`}
-            />
-          ))}
-        </div>
       )}
     </div>
   )
 }
 
-function CategoryCard({ name, subcategories, description, images }) {
-  let bgImg = zapatoImg
-  if (name === 'Accesorios') bgImg = accesoriosImg
-  if (name === 'Hogar y Descanso') bgImg = hogarImg
-
+function CategoryCard({ name, subcategories, description, images, cargando = false }) {
   return (
-    <div className="flex flex-col items-center bg-transparent shadow-none border-none p-0 group cursor-pointer">
-      {/* Contenedor de imagen con efectos mejorados */}
-      <div className="w-full aspect-square overflow-hidden rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-500 transform hover:-translate-y-2 relative">
-        <ProductCarousel images={images && images.length > 0 ? images : [bgImg]} alt={name} />
-        
-        {/* Overlay sutil en hover */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 rounded-2xl"></div>
-        
-        {/* Badge de subcategorías */}
+    <article className="group flex cursor-pointer flex-col">
+      <div className="relative aspect-[4/3] overflow-hidden bg-[#F5F5F5] transition-colors duration-300 group-hover:bg-[#EFEFEF]">
+        <ProductCarousel images={images} alt={name} cargando={cargando} />
         {subcategories && subcategories.length > 0 && (
-          <div className="absolute top-3 right-3 bg-gold/90 backdrop-blur-sm text-black text-xs font-bold px-2 py-1 rounded-full shadow-lg">
-            {subcategories.length} {subcategories.length === 1 ? 'categoría' : 'categorías'}
-          </div>
+          <span className="absolute left-3 top-3 bg-white/70 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.18em] text-ink backdrop-blur-md">
+            {subcategories.length} {subcategories.length === 1 ? 'línea' : 'líneas'}
+          </span>
         )}
       </div>
-      
-      {/* Contenido de texto con mejor tipografía */}
-      <div className="w-full mt-4 flex flex-col items-center text-center">
-        <h3 className="text-xl font-bold text-black font-serif mb-2 group-hover:text-gold transition-colors duration-300">
-          {name}
-        </h3>
-        <p className="text-gray-600 text-sm leading-relaxed max-w-xs group-hover:text-gray-800 transition-colors duration-300">
-          {description}
-        </p>
-        
-        {/* Indicador de hover */}
-        <div className="w-0 group-hover:w-8 h-0.5 bg-gradient-to-r from-gold to-yellow-500 mt-3 transition-all duration-500 rounded-full"></div>
+      <div className="mt-4 flex items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h3 className="font-serif text-2xl font-medium tracking-wide text-ink transition-colors duration-300 group-hover:text-gold">
+            {name}
+          </h3>
+          {description && (
+            <p className="mt-1 line-clamp-2 text-xs font-light leading-relaxed text-warm-gray">
+              {description}
+            </p>
+          )}
+        </div>
+        <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium uppercase tracking-[0.16em] text-ink transition-all duration-300 ease-out group-hover:gap-2 group-hover:text-gold">
+          Explorar
+          <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
+        </span>
       </div>
-    </div>
+    </article>
   )
 }
 

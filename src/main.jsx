@@ -14,7 +14,10 @@ createRoot(document.getElementById('root')).render(
       <CartProvider>
         <BrowserRouter>
           <Routes>
-            <Route path="/" element={<App />} />
+            <Route path="/" element={<App />}>
+              <Route index element={null} />
+              <Route path="productos" element={null} />
+            </Route>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/admin" element={<AdminDashboard />} />
           </Routes>

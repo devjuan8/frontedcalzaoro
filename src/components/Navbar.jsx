@@ -1,17 +1,37 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { useFavorites } from '../context/FavoritesContext'
 import { useCart } from '../context/CartContext'
 import logo from '../assets/logo.png'
-import mujer4 from '../assets/mujer4.jpeg'
-import { FaSearch, FaShoppingCart, FaUser, FaHeart, FaBars, FaWhatsapp, FaTimes, FaChevronRight, FaChevronLeft, FaShoePrints, FaUserAlt, FaChild, FaFemale, FaMale, FaHome, FaGem, FaShoppingBag } from 'react-icons/fa'
+import { etiquetaCategoria } from './CategoryLanding'
+import { FaWhatsapp } from 'react-icons/fa'
+import {
+  Search,
+  ShoppingBag,
+  Heart,
+  User,
+  Menu,
+  X,
+  Trash2,
+  ChevronRight,
+  ChevronLeft,
+  Footprints,
+  Gem,
+  House,
+} from 'lucide-react'
 
-function Navbar({ onCategoryNav }) {
+const iconProps = { strokeWidth: 1.5, className: 'h-[18px] w-[18px]' }
+
+function Navbar({ onCategoryNav, onOpenProduct }) {
+  const location = useLocation()
   const [open, setOpen] = useState(false)
-  const [mobileMenuLevel, setMobileMenuLevel] = useState('main') // 'main', 'cat', 'sub'
+  const [mobileMenuLevel, setMobileMenuLevel] = useState('main')
   const [mobileSelectedCat, setMobileSelectedCat] = useState(null)
   const [mobileSelectedSub, setMobileSelectedSub] = useState(null)
   const [hovered, setHovered] = useState(null)
   const [showCart, setShowCart] = useState(false)
+  const [cartClosing, setCartClosing] = useState(false)
+  const closeCartRef = useRef(() => {})
   const [showFavorites, setShowFavorites] = useState(false)
   const [showLogin, setShowLogin] = useState(false)
   const [loginData, setLoginData] = useState({ email: '', password: '' })
@@ -22,23 +42,24 @@ function Navbar({ onCategoryNav }) {
   const [search, setSearch] = useState('')
   const [searchResults, setSearchResults] = useState([])
   const [showSearchResults, setShowSearchResults] = useState(false)
-  
-  // Estados para datos dinámicos
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
+  const searchInputRef = useRef(null)
+  const closeMenuTimer = useRef(null)
+  const ignoreMenuClick = useRef(false)
+
   const [categorias, setCategorias] = useState([])
   const [productos, setProductos] = useState([])
   const [categoriaTree, setCategoriaTree] = useState({})
   const [mainCategories, setMainCategories] = useState([])
 
-  // Cargar datos de la API
   useEffect(() => {
     const fetchData = async () => {
       try {
-        // Cargar categorías
         const catRes = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/v1/categorias`)
         const categoriasData = await catRes.json()
         setCategorias(categoriasData)
 
-        // Cargar productos
         const prodRes = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/v1/productos`)
         const productosData = await prodRes.json()
         setProductos(productosData)
@@ -50,92 +71,100 @@ function Navbar({ onCategoryNav }) {
     fetchData()
   }, [])
 
-  // Construir árbol de categorías y categorías principales cuando ambos arrays estén disponibles
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  useEffect(() => {
+    if (searchOpen) searchInputRef.current?.focus()
+  }, [searchOpen])
+
+  useEffect(() => () => {
+    if (closeMenuTimer.current) clearTimeout(closeMenuTimer.current)
+  }, [])
+
+  useEffect(() => {
+    if (!hovered) return undefined
+    const onKey = (event) => {
+      if (event.key === 'Escape') closeMenu()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [hovered])
+
+  useEffect(() => {
+    if (!showCart) return
+    const onKey = (e) => {
+      if (e.key === 'Escape') closeCartRef.current()
+    }
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [showCart])
+
   useEffect(() => {
     if (categorias.length > 0 && productos.length > 0) {
-      // Construir árbol de categorías
       const tree = buildCategoryTree(categorias)
       setCategoriaTree(tree)
-
-      // Construir categorías principales
       const mainCats = buildMainCategories(categorias, tree)
       setMainCategories(mainCats)
     }
   }, [categorias, productos])
 
-  // Construir árbol de categorías
   const buildCategoryTree = (categorias) => {
     const tree = {}
-    
-    // Crear mapa de categorías
     categorias.forEach(cat => {
       tree[cat._id] = { ...cat, hijos: [] }
     })
-    
-    // Construir jerarquía
     categorias.forEach(cat => {
       if (cat.padre && tree[cat.padre]) {
         tree[cat.padre].hijos.push(tree[cat._id])
       }
     })
-    
     return tree
   }
 
-  // Construir categorías principales para el navbar
   const buildMainCategories = (categorias, tree) => {
-    console.log('🔍 Navbar buildMainCategories ejecutándose con:', {
-      totalCategorias: categorias.length,
-      totalProductos: productos.length,
-      productosActivos: productos.filter(p => p.activa).length
-    })
-    
     const mainCats = []
-    
-    // Helper function to check if a category or its descendants have active products
+
     const hasActiveProducts = (categoryId) => {
-      // Check if the category itself has active products
       if (productos.some(p => p.categoria?._id === categoryId && p.activa)) {
         return true;
       }
-      // Check if any of its direct children have active products
       const categoryNode = tree[categoryId];
       if (categoryNode && categoryNode.hijos) {
         for (const hijo of categoryNode.hijos) {
-          if (hijo.activa && hasActiveProducts(hijo._id)) { // Recursively check children
+          if (hijo.activa && hasActiveProducts(hijo._id)) {
             return true;
           }
         }
       }
       return false;
     };
-    
-    // Encontrar categorías raíz (sin padre) y filtrar por activa y si tienen productos
+
     const rootCategories = categorias.filter(cat => !cat.padre && cat.activa && hasActiveProducts(cat._id));
-    
-    console.log('📊 Navbar Categorías raíz encontradas:', rootCategories.map(cat => ({
-      nombre: cat.nombre,
-      activa: cat.activa,
-      tieneProductos: hasActiveProducts(cat._id)
-    })))
-    
-    // Para cada categoría raíz, construir su estructura
+
     rootCategories.forEach(root => {
       const rootNode = tree[root._id];
       if (rootNode) {
-        // Build subcategories, filtering them based on active products
         const subcategoriesWithProducts = rootNode.hijos
-          .filter(hijo => hijo.activa && hasActiveProducts(hijo._id)) // Filter active children that have products
+          .filter(hijo => hijo.activa && hasActiveProducts(hijo._id))
           .map(hijo => {
-            // Build sub-subcategories, filtering them based on active products
             const subSubcategoriesWithProducts = hijo.hijos
-              .filter(nieto => nieto.activa && hasActiveProducts(nieto._id)) // Filter active grandchildren that have products
+              .filter(nieto => nieto.activa && hasActiveProducts(nieto._id))
               .map(nieto => ({
                 _id: nieto._id,
                 nombre: nieto.nombre,
                 activa: nieto.activa
               }));
-            
+
             return {
               _id: hijo._id,
               nombre: hijo.nombre,
@@ -143,8 +172,7 @@ function Navbar({ onCategoryNav }) {
               subcategories: subSubcategoriesWithProducts
             };
           });
-        
-        // Only include root categories that have active subcategories with products
+
         if (subcategoriesWithProducts.length > 0) {
           mainCats.push({
             _id: root._id,
@@ -155,52 +183,44 @@ function Navbar({ onCategoryNav }) {
         }
       }
     });
-    
-    console.log('✅ Navbar Categorías principales finales:', mainCats.map(cat => ({
-      nombre: cat.nombre,
-      subcategorias: cat.subcategories.length
-    })))
-    
+
     return mainCats;
   }
 
-  // Obtener subcategorías dinámicamente
-  const getSubcategories = (catId) => {
-    const categoria = mainCategories.find(cat => cat._id === catId)
-    return categoria?.subcategories || []
-  }
-
-  // Obtener productos por categoría
-  const getProductsByCategory = (categoriaId) => {
-    return productos.filter(prod => prod.categoria?._id === categoriaId && prod.activa)
-  }
-
-  // Obtener productos por subcategoría
-  const getProductsBySubcategory = (subcategoriaId) => {
-    return productos.filter(prod => prod.categoria?._id === subcategoriaId && prod.activa)
-  }
-
-  // --- Modal Carrito ---
-  // Calcular el total usando el precio de oferta si existe y es menor
   const cartTotal = cart.reduce((sum, p) => {
     if (p.precioOferta && p.precioOferta < p.precioNormal) {
       return sum + p.precioOferta;
     }
     return sum + (p.precioNormal || 0);
   }, 0);
-  const cartWppMsg = encodeURIComponent(
-    `¡Hola! 😊\n\n` +
-    `Me gustaría hacer el siguiente pedido:\n\n` +
-    cart.map(p => {
-      const precio = (p.precioOferta && p.precioOferta < p.precioNormal)
-        ? p.precioOferta
-        : p.precioNormal;
-      return `• ${p.nombre}${p.referencia ? ` (Ref: ${p.referencia})` : ''}${p.variante && p.variante.talla ? ` (Talla: ${p.variante.talla})` : ''} - $${precio?.toLocaleString('es-CO') || ''}`;
-    }).join('\n') +
-    `\n\n*Total:* $${cartTotal.toLocaleString('es-CO')}\n\n` +
-    `Quedo atento/a para coordinar el pago y la entrega. ¡Muchas gracias!`
-  );
-  const cartWppUrl = `https://wa.me/573022815927?text=${cartWppMsg}`;
+  const precioPedido = (p) => (
+    p.precioOferta && p.precioOferta < p.precioNormal ? p.precioOferta : (p.precioNormal || 0)
+  )
+  const formatoPedido = (valor) => `$${Number(valor || 0).toLocaleString('es-CO')}`
+  const mensajePedido = [
+    'Hola *CalzaOro*, quiero realizar el siguiente pedido:',
+    '',
+    cart.map((p, indice) => {
+      const cantidad = p.cantidad || 1
+      const lineas = [
+        `*${indice + 1}. ${p.nombre}*`,
+        `• Ref: ${p.referencia || 'Sin referencia'}`,
+      ]
+      if (p.variante?.talla) lineas.push(`• Talla: ${p.variante.talla}`)
+      lineas.push(`• Cantidad: ${cantidad}`)
+      lineas.push(`• Subtotal: ${formatoPedido(precioPedido(p) * cantidad)}`)
+      if (typeof p.imagen === 'string' && /^https:\/\//i.test(p.imagen)) {
+        lineas.push(`• Foto: ${p.imagen}`)
+      }
+      return lineas.join('\n')
+    }).join('\n\n'),
+    '',
+    '---',
+    `*Total a pagar: ${formatoPedido(cartTotal)}*`,
+    '',
+    'Quedo atento(a) para confirmar disponibilidad y datos de envío.',
+  ].join('\n')
+  const cartWppUrl = `https://api.whatsapp.com/send?phone=573022815927&text=${encodeURIComponent(mensajePedido)}`
 
   const handleMobileCatClick = (cat) => {
     setMobileSelectedCat(cat)
@@ -222,6 +242,22 @@ function Navbar({ onCategoryNav }) {
     }
   }
 
+  const mapaCategorias = Object.fromEntries((categorias || []).map(cat => [String(cat._id), cat]))
+
+  const closeMobile = () => {
+    setOpen(false)
+    setMobileMenuLevel('main')
+    setMobileSelectedCat(null)
+    setMobileSelectedSub(null)
+  }
+
+  const closeSearch = () => {
+    setSearchOpen(false)
+    setSearch('')
+    setSearchResults([])
+    setShowSearchResults(false)
+  }
+
   const handleSearchChange = (e) => {
     const value = e.target.value
     setSearch(value)
@@ -230,7 +266,6 @@ function Navbar({ onCategoryNav }) {
       setShowSearchResults(false)
       return
     }
-    // Coincidencia parcial en nombre (case-insensitive)
     const results = productos.filter(p =>
       p.nombre.toLowerCase().includes(value.toLowerCase()) && p.activa
     )
@@ -241,13 +276,12 @@ function Navbar({ onCategoryNav }) {
   const handleSearchSelect = (product) => {
     setShowSearchResults(false)
     setSearch('')
+    setSearchOpen(false)
     setOpen(false)
-    
-    // Navegar a la categoría del producto
+
     if (product.categoria) {
       const categoria = categoriaTree[product.categoria._id]
       if (categoria) {
-        // Encontrar la categoría padre
         const categoriaPadre = categorias.find(cat => cat._id === categoria.padre)
         if (categoriaPadre) {
           onCategoryNav(
@@ -261,39 +295,30 @@ function Navbar({ onCategoryNav }) {
     }
   }
 
-  // Manejar clic en WhatsApp: registrar venta y luego abrir WhatsApp
   const handleWhatsAppClick = async (e) => {
     e.preventDefault()
-    
     if (cart.length === 0) return
 
     try {
-      // Preparar items para enviar al backend
       const items = cart.map(item => ({
         producto: item._id,
-        cantidad: 1, // Cada item en el carrito es cantidad 1
+        cantidad: 1,
         variante: item.variante || null
       }))
 
-      // Registrar venta en el backend
       await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/v1/ventas/whatsapp`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ items })
       })
 
-      // Abrir WhatsApp después de registrar la venta
       window.open(cartWppUrl, '_blank')
     } catch (error) {
       console.error('Error al registrar venta:', error)
-      // Aún así abrir WhatsApp aunque falle el registro
       window.open(cartWppUrl, '_blank')
     }
   }
 
-  // Manejar login
   const handleLogin = async (e) => {
     e.preventDefault()
     setLoadingLogin(true)
@@ -317,491 +342,586 @@ function Navbar({ onCategoryNav }) {
     }
   }
 
-  // Iconos para categorías
+  const requestCloseCart = () => {
+    if (cartClosing) return
+    setCartClosing(true)
+    window.setTimeout(() => {
+      setShowCart(false)
+      setCartClosing(false)
+    }, 280)
+  }
+  closeCartRef.current = requestCloseCart
+
+  const openMenu = (id) => {
+    if (closeMenuTimer.current) {
+      clearTimeout(closeMenuTimer.current)
+      closeMenuTimer.current = null
+    }
+    setHovered(id)
+    setSearchOpen(false)
+  }
+
+  const scheduleCloseMenu = (event) => {
+    if (event?.pointerType === 'touch') return
+    if (closeMenuTimer.current) clearTimeout(closeMenuTimer.current)
+    closeMenuTimer.current = setTimeout(() => {
+      setHovered(null)
+      closeMenuTimer.current = null
+    }, 200)
+  }
+
+  const closeMenu = () => {
+    if (closeMenuTimer.current) {
+      clearTimeout(closeMenuTimer.current)
+      closeMenuTimer.current = null
+    }
+    setHovered(null)
+  }
+
   const getCategoryIcon = (nombre) => {
     const lowerName = nombre.toLowerCase()
-    if (lowerName.includes('calzado') || lowerName.includes('zapato')) return <FaShoePrints className="inline mr-2 text-lg text-gold" />
-    if (lowerName.includes('hombre')) return <FaMale className="inline mr-2 text-lg text-gold" />
-    if (lowerName.includes('mujer') || lowerName.includes('dama')) return <FaFemale className="inline mr-2 text-lg text-gold" />
-    if (lowerName.includes('niño') || lowerName.includes('nino')) return <FaChild className="inline mr-2 text-lg text-gold" />
-    if (lowerName.includes('accesorio')) return <FaGem className="inline mr-2 text-lg text-gold" />
-    if (lowerName.includes('hogar') || lowerName.includes('casa')) return <FaHome className="inline mr-2 text-lg text-gold" />
-    return <FaShoppingBag className="inline mr-2 text-lg text-gold" />
+    const props = { strokeWidth: 1.5, className: 'mr-3 h-4 w-4 text-gold' }
+    if (lowerName.includes('calzado') || lowerName.includes('zapato')) return <Footprints {...props} />
+    if (lowerName.includes('accesorio')) return <Gem {...props} />
+    if (lowerName.includes('hogar') || lowerName.includes('casa')) return <House {...props} />
+    return <ShoppingBag {...props} />
   }
 
   return (
-    <nav className="bg-white border-b-2 border-gold/30 fixed w-full top-0 left-0 z-[9999] font-sans shadow-lg">
-      <div className="container mx-auto flex items-center justify-between px-2 py-3">
-        {/* Logo grande con efecto de brillo */}
-        <div className="flex items-center gap-3 min-w-0 group">
-          <a href="/" onClick={() => window.location.href = '/'} className="flex items-center">
-            <div className="relative">
-              <img src={logo} alt="CalzaOro logo" className="h-16 w-16 sm:h-20 sm:w-20 object-contain transition-transform duration-300 group-hover:scale-105" />
-              <div className="absolute inset-0 bg-gold/20 rounded-full blur-xl opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-            </div>
-          </a>
-          <span className="text-2xl font-extrabold text-gold tracking-tight font-serif hidden sm:inline ml-1 bg-gradient-to-r from-gold to-yellow-500 bg-clip-text text-transparent">
-            CalzaOro
-          </span>
-        </div>
-        
-        {/* Menú principal con efectos mejorados */}
-        <ul className="hidden md:flex gap-8 items-center text-dark text-base relative">
-          {mainCategories.map(cat => (
-            <li
-              key={cat._id}
-              className="relative group"
-              onMouseEnter={() => setHovered(cat._id)}
-            >
-              <button
-                className={`uppercase px-3 py-2 transition-all duration-300 bg-transparent shadow-none border-none outline-none font-bold rounded-lg hover:bg-gold/10 hover:text-gold relative overflow-hidden ${
-                  hovered === cat._id ? 'text-gold bg-gold/10' : 'text-dark'
-                }`}
-                onClick={() => onCategoryNav(cat)}
-              >
-                <span className="relative z-10">{cat.nombre}</span>
-                <div className="absolute inset-0 bg-gradient-to-r from-gold/20 to-yellow-400/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-lg"></div>
-              </button>
-              
-              {/* Mega menú con mejor diseño */}
-              {hovered === cat._id && (
-                <div
-                  className="fixed left-0 right-0 bottom-0 top-[88px] bg-white z-[9998] flex justify-center items-start pt-10 animate-fade-in-up border-t-2 border-gold/20 shadow-2xl"
-                  onMouseEnter={() => setHovered(cat._id)}
-                  onMouseLeave={() => setHovered(null)}
-                >
-                  <div className="w-full max-w-6xl mx-auto flex px-10 py-12 gap-12">
-                    {/* Columna izquierda con mejor diseño */}
-                    <div className="hidden md:flex flex-col items-center justify-start pr-12 border-r-2 border-gold/30 min-w-[240px]">
-                      <div className="relative mb-6">
-                        <img src={logo} alt="Colección" className="w-32 h-32 object-contain" />
-                        <div className="absolute inset-0 bg-gold/20 rounded-full blur-xl opacity-60"></div>
-                      </div>
-                      <span className="font-bold text-gold text-xl mb-4 bg-gradient-to-r from-gold to-yellow-500 bg-clip-text text-transparent">
-                        Colecciones
-                      </span>
-                      <ul className="text-dark text-base space-y-2">
-                        <li className="mb-2 hover:text-gold cursor-pointer transition-colors duration-300 hover:translate-x-1 transform">✨ Novedades</li>
-                        <li className="mb-2 hover:text-gold cursor-pointer transition-colors duration-300 hover:translate-x-1 transform">🔥 Ofertas</li>
-                        <li className="mb-2 hover:text-gold cursor-pointer transition-colors duration-300 hover:translate-x-1 transform">⭐ Más vendidos</li>
-                      </ul>
-                    </div>
-                    
-                    {/* Subcategorías con mejor organización */}
-                    {cat.subcategories && cat.subcategories.length > 0 && (
-                      <div
-                        className="flex-1 grid gap-10 pl-10"
-                        style={{
-                          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                          maxHeight: '480px',
-                          overflowY: 'auto',
-                        }}
-                      >
-                        {cat.subcategories.map(sub => (
-                          <div key={sub._id} className="group/sub">
-                            {sub.subcategories && sub.subcategories.length > 0 ? (
-                              <>
-                                <div className="font-bold text-dark mb-4 text-lg group-hover/sub:text-gold transition-colors duration-300">
-                                  {sub.nombre}
-                                </div>
-                                <ul className="space-y-2">
-                                  {sub.subcategories.map(ssub => (
-                                    <li key={ssub._id}>
-                                      <button
-                                        className="bg-transparent border-none outline-none text-dark hover:text-gold transition-all duration-300 text-base font-normal mb-2 text-left p-0 hover:translate-x-2 transform group-hover/sub:translate-x-1"
-                                        style={{ boxShadow: 'none', background: 'none' }}
-                                        onClick={() => {
-                                          onCategoryNav(cat, sub, ssub)
-                                          setHovered(null)
-                                        }}
-                                      >
-                                        <span className="relative">
-                                          {ssub.nombre}
-                                          <div className="absolute bottom-0 left-0 w-0 h-0.5 bg-gradient-to-r from-gold to-yellow-500 group-hover/sub:w-full transition-all duration-300"></div>
-                                        </span>
-                                      </button>
-                                    </li>
-                                  ))}
-                                </ul>
-                              </>
-                            ) : (
-                              <button
-                                className="font-bold text-dark mb-4 text-lg hover:text-gold transition-all duration-300 group-hover/sub:text-gold"
-                                style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left' }}
-                                onClick={() => {
-                                  onCategoryNav(cat, sub)
-                                  setHovered(null)
-                                }}
-                              >
-                                <span className="relative">
-                                  {sub.nombre}
-                                  <div className="absolute bottom-0 left-0 w-0 h-0.5 bg-gradient-to-r from-gold to-yellow-500 group-hover/sub:w-full transition-all duration-300"></div>
-                                </span>
-                              </button>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-        
-        {/* Buscador + iconos con mejor diseño */}
-        <div className="flex items-center gap-3">
-          <div className="hidden md:flex items-center bg-white rounded-full px-4 py-2 border-2 border-gold/30 min-w-0 max-w-[200px] mx-2 relative hover:border-gold/60 transition-all duration-300 focus-within:border-gold focus-within:shadow-lg">
-            <FaSearch className="text-gold mr-2 text-base" />
-            <input
-              type="text"
-              placeholder="Buscar productos..."
-              className="bg-transparent outline-none text-dark placeholder:text-gray-500 w-full min-w-0 text-sm font-medium"
-              value={search}
-              onChange={handleSearchChange}
-              onFocus={() => search && setShowSearchResults(true)}
-              onBlur={() => setTimeout(() => setShowSearchResults(false), 150)}
-            />
-            {showSearchResults && searchResults.length > 0 && (
-              <ul className="absolute left-0 top-14 w-full bg-white border-2 border-gold/30 rounded-2xl shadow-2xl z-[9998] max-h-60 overflow-y-auto">
-                {searchResults.map(product => (
-                  <li
-                    key={product._id}
-                    className="flex items-center gap-3 px-4 py-3 hover:bg-gold/10 cursor-pointer text-black text-sm transition-colors duration-200 border-b border-gold/10 last:border-b-0"
-                    onMouseDown={() => handleSearchSelect(product)}
-                  >
-                    <img
-                      src={product.imagen}
-                      alt={product.nombre}
-                      className="w-10 h-10 object-cover rounded-lg border border-gold/30"
-                    />
-                    <span className="font-medium">{product.nombre}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {showSearchResults && searchResults.length === 0 && (
-              <div className="absolute left-0 top-14 w-full bg-white border-2 border-gold/30 rounded-2xl shadow-2xl z-[9998] px-4 py-3 text-black text-sm text-center">
-                No se encontraron productos.
-              </div>
-            )}
-          </div>
-          
-          {/* Iconos con efectos mejorados */}
-          <button
-            className="relative text-black hover:text-gold transition-all duration-300 text-2xl p-2 bg-transparent rounded-full hover:bg-gold/10 group"
-            onClick={() => setShowCart(true)}
-          >
-            <FaShoppingCart className="group-hover:scale-110 transition-transform duration-300" />
-            {cart.length > 0 && (
-              <span className="absolute -top-1 -right-1 bg-gradient-to-r from-gold to-yellow-500 text-white text-xs rounded-full px-1.5 py-0.5 font-bold shadow-lg animate-pulse">
-                {cart.length}
-              </span>
-            )}
-          </button>
-          
-          <button
-            className="relative text-gold hover:text-dark transition-all duration-300 text-2xl p-2 bg-transparent rounded-full hover:bg-gold/10 group"
-            onClick={() => setShowFavorites(true)}
-          >
-            <FaHeart className="group-hover:scale-110 transition-transform duration-300" />
-            {favorites.length > 0 && (
-              <span className="absolute -top-1 -right-1 bg-gradient-to-r from-pink-500 to-red-500 text-white text-xs rounded-full px-1.5 py-0.5 font-bold shadow-lg animate-pulse">
-                {favorites.length}
-              </span>
-            )}
-          </button>
-          
-          <button 
-            className="text-black hover:text-gold transition-all duration-300 text-2xl p-2 bg-transparent rounded-full hover:bg-gold/10 group"
-            onClick={() => setShowLogin(true)}
-          >
-            <FaUser className="group-hover:scale-110 transition-transform duration-300" />
-          </button>
-          
-          {/* Hamburguesa solo en móvil */}
-          <button className="text-gold text-2xl ml-2 md:hidden bg-transparent p-2 rounded-full hover:bg-gold/10 transition-all duration-300" onClick={() => setOpen(!open)} aria-label="Abrir menú">
-            <FaBars />
-          </button>
-        </div>
+    <header className={`fixed left-0 top-0 z-[9999] w-full transition-all duration-300 ease-out ${scrolled ? 'shadow-[0_1px_0_rgba(17,17,17,0.06)]' : ''}`}>
+      <div className="flex h-8 items-center justify-center bg-ink px-4 text-center">
+        <p className="truncate text-[10px] font-medium uppercase tracking-[0.22em] text-white sm:text-[11px]">
+          Nueva colección disponible
+          <span className="mx-2 text-gold sm:mx-3">·</span>
+          <span className="text-gold">Pedidos por WhatsApp</span>
+          <span className="mx-2 hidden text-gold sm:mx-3 sm:inline">·</span>
+          <span className="hidden sm:inline">Envíos a todo el país</span>
+        </p>
       </div>
-      {/* Menú móvil */}
-      {open && (
-        <div className="md:hidden fixed inset-0 bg-white z-40 flex flex-col">
-          <div className="flex justify-between items-center px-4 py-3 border-b border-gold">
-            <img src={logo} alt="CalzaOro logo" className="h-16 w-16 object-contain" />
+
+      <nav className={`border-b border-black/[0.06] transition-all duration-300 ease-out ${scrolled ? 'bg-white/80 backdrop-blur-md' : 'bg-white'}`}>
+        <div className="mx-auto flex h-16 w-full max-w-[1440px] items-center justify-between px-4 sm:h-[72px] sm:px-6 lg:px-10 xl:px-12 2xl:max-w-[1600px]">
+          <a href="/" onClick={() => { window.location.href = '/' }} className="flex min-w-0 items-center gap-2.5">
+            <img src={logo} alt="CalzaOro" className="h-10 w-10 object-contain sm:h-12 sm:w-12" />
+            <span className="font-serif text-2xl font-medium tracking-[0.12em] text-ink sm:text-[1.65rem]">
+              CalzaOro
+            </span>
+          </a>
+
+          <ul className="hidden h-full items-stretch gap-1 lg:flex">
+            {mainCategories.map(cat => (
+              <li
+                key={cat._id}
+                className="flex items-center"
+                onMouseEnter={() => {
+                  ignoreMenuClick.current = true
+                  openMenu(cat._id)
+                  setTimeout(() => { ignoreMenuClick.current = false }, 0)
+                }}
+                onPointerLeave={scheduleCloseMenu}
+              >
+                <button
+                  className={`bg-transparent px-3 py-2 text-[11px] font-medium uppercase tracking-[0.18em] transition-all duration-300 ease-out ${
+                    hovered === cat._id ? 'text-gold' : 'text-ink hover:text-gold'
+                  }`}
+                  onClick={() => {
+                    if (ignoreMenuClick.current) return
+                    if (closeMenuTimer.current) {
+                      clearTimeout(closeMenuTimer.current)
+                      closeMenuTimer.current = null
+                    }
+                    setSearchOpen(false)
+                    setHovered(prev => prev === cat._id ? null : cat._id)
+                  }}
+                  type="button"
+                  aria-expanded={hovered === cat._id}
+                >
+                  {cat.nombre}
+                </button>
+
+                {hovered === cat._id && !searchOpen && (
+                  <div
+                    className="absolute left-0 top-full w-full border-t border-black/[0.06] bg-white shadow-[0_24px_40px_rgba(17,17,17,0.06)]"
+                    onMouseEnter={() => openMenu(cat._id)}
+                    onPointerLeave={(event) => {
+                      const next = event.relatedTarget
+                      if (next instanceof Node && event.currentTarget.parentElement?.contains(next)) return
+                      scheduleCloseMenu(event)
+                    }}
+                  >
+                    <div className="mx-auto flex w-full max-w-[1440px] gap-12 px-4 py-10 sm:px-6 lg:px-10 xl:px-12 2xl:max-w-[1600px]">
+                      <div className="hidden w-52 shrink-0 border-r border-black/[0.06] pr-10 md:block">
+                        <p className="font-serif text-3xl text-ink">{cat.nombre}</p>
+                        <p className="mt-3 text-xs font-light leading-relaxed text-warm-gray">
+                          Explora las líneas de esta colección.
+                        </p>
+                        <button
+                          type="button"
+                          className="mt-6 bg-transparent text-[11px] font-medium uppercase tracking-[0.18em] text-gold"
+                          onClick={() => { onCategoryNav(cat); closeMenu() }}
+                        >
+                          Ver todo
+                        </button>
+                      </div>
+
+                      {cat.subcategories && cat.subcategories.length > 0 && (
+                        <div
+                          className="grid flex-1 gap-8"
+                          style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))' }}
+                        >
+                          {cat.subcategories.map(sub => (
+                            <div key={sub._id}>
+                              {sub.subcategories && sub.subcategories.length > 0 ? (
+                                <>
+                                  <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.16em] text-ink">
+                                    {sub.nombre}
+                                  </p>
+                                  <ul className="space-y-2">
+                                    {sub.subcategories.map(ssub => (
+                                      <li key={ssub._id}>
+                                        <button
+                                          className="bg-transparent p-0 text-left text-sm font-light text-warm-gray transition-all duration-300 ease-out hover:text-ink"
+                                          onClick={() => {
+                                            onCategoryNav(cat, sub, ssub)
+                                            closeMenu()
+                                          }}
+                                          type="button"
+                                        >
+                                          {ssub.nombre}
+                                        </button>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </>
+                              ) : (
+                                <button
+                                  className="bg-transparent p-0 text-left text-[11px] font-medium uppercase tracking-[0.16em] text-ink transition-colors duration-300 hover:text-gold"
+                                  onClick={() => {
+                                    onCategoryNav(cat, sub)
+                                    closeMenu()
+                                  }}
+                                  type="button"
+                                >
+                                  {sub.nombre}
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </li>
+            ))}
+            <li className="flex items-center">
+              <Link
+                to="/productos"
+                className={`bg-transparent px-3 py-2 text-[11px] font-medium uppercase tracking-[0.18em] transition-colors duration-300 ${location.pathname === '/productos' ? 'text-gold' : 'text-ink hover:text-gold'}`}
+                onClick={() => setHovered(null)}
+              >
+                Todos
+              </Link>
+            </li>
+          </ul>
+
+          <div className="flex items-center gap-1 sm:gap-2">
             <button
-              className="text-gold text-2xl"
-              style={{ background: 'transparent', boxShadow: 'none' }}
+              type="button"
+              className="bg-transparent p-2 text-ink transition-colors duration-300 ease-out hover:text-gold"
               onClick={() => {
-                setOpen(false)
-                setMobileMenuLevel('main')
-                setMobileSelectedCat(null)
-                setMobileSelectedSub(null)
+                closeMenu()
+                setSearchOpen(v => !v)
               }}
+              aria-label="Buscar"
             >
-              <FaTimes className="text-black" />
+              <Search {...iconProps} />
+            </button>
+            <button
+              type="button"
+              className="relative bg-transparent p-2 text-ink transition-colors duration-300 ease-out hover:text-gold"
+              onClick={() => setShowFavorites(true)}
+              aria-label="Favoritos"
+            >
+              <Heart {...iconProps} />
+              {favorites.length > 0 && (
+                <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center bg-ink px-1 text-[9px] leading-none text-white">
+                  {favorites.length}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              className="relative bg-transparent p-2 text-ink transition-colors duration-300 ease-out hover:text-gold"
+              onClick={() => setShowCart(true)}
+              aria-label="Carrito"
+            >
+              <ShoppingBag {...iconProps} />
+              {cart.length > 0 && (
+                <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center bg-gold px-1 text-[9px] leading-none text-ink">
+                  {cart.length}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              className="hidden bg-transparent p-2 text-ink transition-colors duration-300 ease-out hover:text-gold sm:inline-flex"
+              onClick={() => setShowLogin(true)}
+              aria-label="Iniciar sesión"
+            >
+              <User {...iconProps} />
+            </button>
+            <button
+              type="button"
+              className="bg-transparent p-2 text-ink lg:hidden"
+              onClick={() => setOpen(true)}
+              aria-label="Abrir menú"
+            >
+              <Menu strokeWidth={1.5} className="h-5 w-5" />
             </button>
           </div>
-          <div className="flex items-center bg-white rounded-full px-3 py-2 border border-gold m-4 relative">
-            <FaSearch className="text-gold mr-2 text-base" />
-            <input
-              type="text"
-              placeholder="Buscar..."
-              className="bg-transparent outline-none text-dark placeholder:text-warm-gray w-full text-sm"
-              value={search}
-              onChange={handleSearchChange}
-              onFocus={() => search && setShowSearchResults(true)}
-              onBlur={() => setTimeout(() => setShowSearchResults(false), 150)}
-            />
-            {showSearchResults && searchResults.length > 0 && (
-              <ul className="absolute left-0 top-12 w-full bg-white border border-gold rounded shadow z-[9998] max-h-60 overflow-y-auto">
-                {searchResults.map(product => (
-                  <li
-                    key={product._id}
-                    className="flex items-center gap-2 px-3 py-2 hover:bg-gold/20 cursor-pointer text-black text-sm"
-                    onMouseDown={() => handleSearchSelect(product)}
-                  >
-                    <img
-                      src={product.imagen}
-                      alt={product.nombre}
-                      className="w-8 h-8 object-cover rounded border border-gold"
-                    />
-                    <span>{product.nombre}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {showSearchResults && searchResults.length === 0 && (
-              <div className="absolute left-0 top-12 w-full bg-white border border-gold rounded shadow z-[9998] px-3 py-2 text-black text-sm">
-                No se encontraron productos.
-              </div>
-            )}
-          </div>
-          {/* Menú principal */}
-          {mobileMenuLevel === 'main' && (
-            <ul className="flex flex-col gap-4 px-6 mt-4 font-bold text-dark text-base">
-              {mainCategories.map(cat => (
-                <li key={cat._id}>
-                  <button
-                    className="uppercase px-2 py-1 transition font-bold bg-transparent shadow-none border-none outline-none flex justify-between items-center w-full"
-                    onClick={() => handleMobileCatClick(cat)}
-                  >
-                    <span className="flex items-center">
-                      {getCategoryIcon(cat.nombre)} {cat.nombre}
-                    </span>
-                    <FaChevronRight className="text-black text-lg" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {/* Subcategorías */}
-          {mobileMenuLevel === 'cat' && mobileSelectedCat && (
-            <div className="flex flex-col flex-1">
-              <button
-                className="flex items-center gap-2 text-gold font-bold px-6 py-2 bg-transparent border-none shadow-none text-lg"
-                onClick={() => {
-                  setMobileMenuLevel('main')
-                  setMobileSelectedCat(null)
-                }}
-              >
-                <FaChevronLeft className="text-black" /> {mobileSelectedCat.nombre}
+        </div>
+      </nav>
+
+      {searchOpen && (
+        <div className="absolute left-0 right-0 top-full border-b border-black/[0.06] bg-white/95 backdrop-blur-md">
+          <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6">
+            <div className="flex items-center gap-3 border-b border-ink/20 pb-2">
+              <Search strokeWidth={1.5} className="h-4 w-4 text-warm-gray" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                placeholder="Buscar productos"
+                className="w-full bg-transparent text-sm font-light tracking-wide text-ink outline-none placeholder:text-neutral-400"
+                value={search}
+                onChange={handleSearchChange}
+                onFocus={() => search && setShowSearchResults(true)}
+              />
+              <button type="button" className="bg-transparent p-1 text-ink" onClick={closeSearch} aria-label="Cerrar búsqueda">
+                <X strokeWidth={1.5} className="h-4 w-4" />
               </button>
-              <ul className="flex flex-col gap-2 px-6 mt-2 text-dark text-base">
-                {mobileSelectedCat.subcategories?.map(sub => (
-                  <li key={sub._id}>
-                    {sub.subcategories && sub.subcategories.length > 0 ? (
-                      <button
-                        className="flex justify-between items-center w-full bg-transparent border-none shadow-none outline-none px-0 py-2"
-                        onClick={() => handleMobileSubClick(sub)}
-                      >
-                        {sub.nombre}
-                        <FaChevronRight className="text-black text-lg" />
-                      </button>
-                    ) : (
-                      <button
-                        className="w-full text-left bg-transparent border-none shadow-none outline-none px-0 py-2"
-                        onClick={() => {
-                          setOpen(false)
-                          setMobileMenuLevel('main')
-                          setMobileSelectedCat(null)
-                          setMobileSelectedSub(null)
-                          onCategoryNav(mobileSelectedCat, sub)
-                        }}
-                      >
-                        {sub.nombre}
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
             </div>
-          )}
-          {/* Sub-subcategorías */}
-          {mobileMenuLevel === 'sub' && mobileSelectedSub && (
-            <div className="flex flex-col flex-1">
-              <button
-                className="flex items-center gap-2 text-gold font-bold px-6 py-2 bg-transparent border-none shadow-none text-lg"
-                onClick={handleMobileBack}
-              >
-                <FaChevronLeft className="text-black" /> {mobileSelectedSub.nombre}
-              </button>
-              <ul className="flex flex-col gap-2 px-6 mt-2 text-dark text-base">
-                {mobileSelectedSub.subcategories?.map(ssub => (
-                  <li key={ssub._id}>
+            {showSearchResults && searchResults.length > 0 && (
+              <ul className="mt-3 max-h-72 overflow-y-auto">
+                {searchResults.map(product => (
+                  <li key={product._id}>
                     <button
-                      className="w-full text-left bg-transparent border-none shadow-none outline-none px-0 py-2"
-                      onClick={() => {
-                        setOpen(false)
-                        setMobileMenuLevel('main')
-                        setMobileSelectedCat(null)
-                        setMobileSelectedSub(null)
-                        onCategoryNav(mobileSelectedCat, mobileSelectedSub, ssub)
-                      }}
+                      type="button"
+                      className="group flex w-full items-center gap-4 bg-transparent px-1 py-3 text-left transition-colors duration-300 hover:bg-cream"
+                      onMouseDown={() => handleSearchSelect(product)}
                     >
-                      {ssub.nombre}
+                      <span className="isolate flex h-14 w-12 shrink-0 items-center justify-center overflow-hidden bg-[#F6F6F6] transition-colors duration-300 group-hover:bg-[#EFEFEF]">
+                        <img src={product.imagen} alt="" className="h-full w-full object-contain mix-blend-multiply transition-transform duration-300 group-hover:scale-105" />
+                      </span>
+                      <span className="min-w-0">
+                        {etiquetaCategoria(product, mapaCategorias) && (
+                          <span className="block truncate text-[10px] font-medium uppercase tracking-wider text-neutral-400">
+                            {etiquetaCategoria(product, mapaCategorias)}
+                          </span>
+                        )}
+                        <span className="block truncate text-sm font-light text-ink">{product.nombre}</span>
+                      </span>
                     </button>
                   </li>
                 ))}
               </ul>
-            </div>
-          )}
-          {/* Iconos abajo */}
-          <div className="flex gap-6 mt-8 justify-center">
-            <button className="text-black hover:text-gold transition relative text-2xl p-0 bg-transparent">
-              <FaShoppingCart />
-              {cart.length > 0 && (
-                <span className="absolute -top-2 -right-2 bg-gold text-white text-xs rounded-full px-1">{cart.length}</span>
-              )}
-            </button>
-            <button className="text-gold hover:text-dark transition text-2xl p-0 bg-transparent">
-              <FaUserAlt />
-            </button>
-            <button className="text-black hover:text-gold transition relative text-2xl p-0 bg-transparent">
-              <FaHeart />
-              {favorites.length > 0 && (
-                <span className="absolute -top-2 -right-2 bg-gold text-white text-xs rounded-full px-1">{favorites.length}</span>
-              )}
-            </button>
+            )}
+            {showSearchResults && searchResults.length === 0 && (
+              <p className="px-1 py-6 text-center text-sm font-light text-warm-gray">No se encontraron productos.</p>
+            )}
           </div>
         </div>
       )}
 
-      {/* Modal Carrito */}
-      {showCart && (
-        <div className="fixed inset-0 bg-black/40 z-[9998] flex items-center justify-center">
-          <div className="bg-white rounded-2xl p-8 shadow-2xl relative min-w-[340px] max-w-lg w-full animate-fade-in-up">
-            <button
-              className="absolute top-2 right-2 text-gold text-2xl p-0 bg-transparent border-none shadow-none hover:text-dark transition"
-              onClick={() => setShowCart(false)}
-              style={{ background: 'transparent' }}
-              aria-label="Cerrar"
-            >
-              <FaTimes />
+      {open && (
+        <div className="fixed inset-0 z-[10000] flex flex-col bg-white lg:hidden">
+          <div className="flex h-16 items-center justify-between border-b border-black/[0.06] px-4">
+            <span className="font-serif text-2xl tracking-[0.12em]">CalzaOro</span>
+            <button type="button" className="bg-transparent p-2" onClick={closeMobile} aria-label="Cerrar menú">
+              <X strokeWidth={1.5} className="h-5 w-5" />
             </button>
-            <h3 className="text-2xl font-bold mb-6 text-black text-center font-serif flex items-center justify-center gap-2">
-              <FaShoppingCart className="inline text-gold" /> Tu carrito
-            </h3>
-            {cart.length === 0 ? (
-              <p className="text-black text-center mb-4">Tu carrito está vacío.</p>
-            ) : (
-              <>
-                <ul className="divide-y divide-gold/30 mb-4 max-h-72 overflow-y-auto">
-                  {cart.map(item => (
-                    <li key={item._id + (item.variante ? `-${item.variante.color}-${item.variante.talla}` : '')} className="flex items-center gap-4 py-3">
-                      <img src={item.imagen} alt={item.nombre} className="w-14 h-14 object-cover rounded-lg border border-gold" />
-                      <div className="flex-1">
-                        <div className="font-bold text-black">{item.nombre}</div>
-                        {item.referencia && (
-                          <div className="text-sm text-gray-600">Ref: {item.referencia}</div>
+          </div>
+          <div className="border-b border-black/[0.06] px-4 py-4">
+            <div className="flex items-center gap-3 border-b border-ink/15 pb-2">
+              <Search strokeWidth={1.5} className="h-4 w-4 text-warm-gray" />
+              <input
+                type="text"
+                placeholder="Buscar productos"
+                className="w-full bg-transparent text-sm outline-none placeholder:text-neutral-400"
+                value={search}
+                onChange={handleSearchChange}
+                onFocus={() => search && setShowSearchResults(true)}
+                onBlur={() => setTimeout(() => setShowSearchResults(false), 150)}
+              />
+            </div>
+            {showSearchResults && searchResults.length > 0 && (
+              <ul className="mt-2 max-h-48 overflow-y-auto">
+                {searchResults.map(product => (
+                  <li key={product._id}>
+                    <button
+                      type="button"
+                      className="group flex w-full items-center gap-3 bg-transparent py-2 text-left text-sm"
+                      onMouseDown={() => handleSearchSelect(product)}
+                    >
+                      <span className="isolate flex h-10 w-8 shrink-0 items-center justify-center overflow-hidden bg-[#F6F6F6] transition-colors duration-300 group-hover:bg-[#EFEFEF]">
+                        <img src={product.imagen} alt="" className="h-full w-full object-contain mix-blend-multiply transition-transform duration-300 group-hover:scale-105" />
+                      </span>
+                      <span className="min-w-0">
+                        {etiquetaCategoria(product, mapaCategorias) && (
+                          <span className="block truncate text-[10px] font-medium uppercase tracking-wider text-neutral-400">
+                            {etiquetaCategoria(product, mapaCategorias)}
+                          </span>
                         )}
-                        {item.variante && (
-                          <div className="text-sm text-black/80">{item.variante.color} | Talla {item.variante.talla}</div>
-                        )}
-                        <div className="text-gold font-bold text-base">
-                          {item.precioOferta && item.precioOferta < item.precioNormal ? (
-                            <>
-                              <span className="line-through text-black/50 mr-2">${item.precioNormal?.toLocaleString()}</span>
-                              <span>${item.precioOferta?.toLocaleString()}</span>
-                            </>
-                          ) : (
-                            <>${item.precioNormal?.toLocaleString()}</>
-                          )}
-                        </div>
-                      </div>
+                        <span className="block truncate text-sm">{product.nombre}</span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="flex-1 overflow-y-auto px-6 py-6">
+            {mobileMenuLevel === 'main' && (
+              <ul className="flex flex-col">
+                {mainCategories.map(cat => (
+                  <li key={cat._id} className="border-b border-black/[0.06]">
+                    <button
+                      type="button"
+                      className="flex w-full items-center justify-between bg-transparent py-4 text-left text-[13px] font-medium uppercase tracking-[0.16em]"
+                      onClick={() => handleMobileCatClick(cat)}
+                    >
+                      <span className="flex items-center">{getCategoryIcon(cat.nombre)}{cat.nombre}</span>
+                      <ChevronRight strokeWidth={1.5} className="h-4 w-4" />
+                    </button>
+                  </li>
+                ))}
+                <li className="border-b border-black/[0.06]">
+                  <Link
+                    to="/productos"
+                    className="block py-4 text-[13px] font-medium uppercase tracking-[0.16em]"
+                    onClick={closeMobile}
+                  >
+                    Todos
+                  </Link>
+                </li>
+              </ul>
+            )}
+
+            {mobileMenuLevel === 'cat' && mobileSelectedCat && (
+              <div>
+                <button
+                  type="button"
+                  className="mb-4 flex items-center gap-2 bg-transparent text-[11px] uppercase tracking-[0.16em] text-gold"
+                  onClick={() => { setMobileMenuLevel('main'); setMobileSelectedCat(null) }}
+                >
+                  <ChevronLeft strokeWidth={1.5} className="h-4 w-4" /> {mobileSelectedCat.nombre}
+                </button>
+                <ul>
+                  {mobileSelectedCat.subcategories?.map(sub => (
+                    <li key={sub._id} className="border-b border-black/[0.06]">
+                      {sub.subcategories && sub.subcategories.length > 0 ? (
+                        <button
+                          type="button"
+                          className="flex w-full items-center justify-between bg-transparent py-4 text-left text-sm"
+                          onClick={() => handleMobileSubClick(sub)}
+                        >
+                          {sub.nombre}
+                          <ChevronRight strokeWidth={1.5} className="h-4 w-4" />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="w-full bg-transparent py-4 text-left text-sm"
+                          onClick={() => {
+                            closeMobile()
+                            onCategoryNav(mobileSelectedCat, sub)
+                          }}
+                        >
+                          {sub.nombre}
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {mobileMenuLevel === 'sub' && mobileSelectedSub && (
+              <div>
+                <button
+                  type="button"
+                  className="mb-4 flex items-center gap-2 bg-transparent text-[11px] uppercase tracking-[0.16em] text-gold"
+                  onClick={handleMobileBack}
+                >
+                  <ChevronLeft strokeWidth={1.5} className="h-4 w-4" /> {mobileSelectedSub.nombre}
+                </button>
+                <ul>
+                  {mobileSelectedSub.subcategories?.map(ssub => (
+                    <li key={ssub._id} className="border-b border-black/[0.06]">
                       <button
-                        className="text-red-500 hover:text-gold text-xl ml-2 p-0 bg-transparent border-none shadow-none"
-                        onClick={() => removeFromCart(item._id)}
-                        title="Quitar del carrito"
-                        style={{ background: 'transparent' }}
+                        type="button"
+                        className="w-full bg-transparent py-4 text-left text-sm"
+                        onClick={() => {
+                          closeMobile()
+                          onCategoryNav(mobileSelectedCat, mobileSelectedSub, ssub)
+                        }}
                       >
-                        <FaTimes />
+                        {ssub.nombre}
                       </button>
                     </li>
                   ))}
                 </ul>
-                <div className="flex justify-between items-center mb-6 mt-2 px-1">
-                  <span className="font-bold text-black text-lg">Total:</span>
-                  <span className="font-bold text-gold text-xl">${cartTotal.toLocaleString()}</span>
-                </div>
-                <button
-                  onClick={handleWhatsAppClick}
-                  className="w-full text-center bg-gold text-dark font-bold py-3 rounded-full text-lg shadow hover:bg-dark hover:text-gold border-2 border-gold transition mb-2 flex items-center justify-center gap-2"
-                >
-                  <FaWhatsapp className="text-green-600 text-2xl" />
-                  HACER PEDIDO POR WHATSAPP
-                </button>
-                <button
-                  className="block w-full text-center text-sm text-red-500 hover:text-gold mt-1 p-2 bg-transparent border-none shadow-none"
-                  onClick={clearCart}
-                  style={{ background: 'transparent' }}
-                >
-                  Vaciar carrito
-                </button>
-              </>
+              </div>
             )}
+          </div>
+
+          <div className="flex items-center justify-center gap-8 border-t border-black/[0.06] py-5">
+            <button type="button" className="relative bg-transparent text-ink" onClick={() => { closeMobile(); setShowCart(true) }} aria-label="Carrito">
+              <ShoppingBag strokeWidth={1.5} className="h-5 w-5" />
+              {cart.length > 0 && <span className="absolute -right-2 -top-2 bg-gold px-1 text-[9px] text-ink">{cart.length}</span>}
+            </button>
+            <button type="button" className="relative bg-transparent text-ink" onClick={() => { closeMobile(); setShowFavorites(true) }} aria-label="Favoritos">
+              <Heart strokeWidth={1.5} className="h-5 w-5" />
+              {favorites.length > 0 && <span className="absolute -right-2 -top-2 bg-ink px-1 text-[9px] text-white">{favorites.length}</span>}
+            </button>
+            <button type="button" className="bg-transparent text-ink" onClick={() => { closeMobile(); setShowLogin(true) }} aria-label="Iniciar sesión">
+              <User strokeWidth={1.5} className="h-5 w-5" />
+            </button>
           </div>
         </div>
       )}
 
-      {/* Modal Favoritos */}
+      {showCart && (
+        <div className="fixed inset-0 z-[10001]" role="dialog" aria-modal="true" aria-label="Tu carrito">
+          <div
+            className={`absolute inset-0 bg-black/50 backdrop-blur-sm ${cartClosing ? 'animate-fade-out' : 'animate-fade-in'}`}
+            onClick={requestCloseCart}
+          />
+          <aside className={`absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-white ${cartClosing ? 'animate-drawer-out' : 'animate-drawer-in'}`}>
+            <header className="flex items-center justify-between border-b border-neutral-200 px-6 py-5">
+              <h3 className="font-serif text-3xl font-medium text-ink">
+                Tu carrito
+                <span className="ml-2 font-sans text-sm font-normal text-neutral-500">({cart.length})</span>
+              </h3>
+              <button type="button" className="bg-transparent p-1 text-ink transition-colors duration-300 hover:text-gold" onClick={requestCloseCart} aria-label="Cerrar">
+                <X strokeWidth={1.5} className="h-5 w-5" />
+              </button>
+            </header>
+
+            <div className="flex-1 overflow-y-auto px-6">
+              {cart.length === 0 ? (
+                <p className="py-16 text-center text-sm font-light text-neutral-500">Tu carrito está vacío.</p>
+              ) : (
+                <ul className="divide-y divide-neutral-200">
+                  {cart.map(item => {
+                    const onSale = item.precioOferta && item.precioOferta < item.precioNormal
+                    const price = onSale ? item.precioOferta : item.precioNormal
+                    const detail = [
+                      item.referencia ? `Ref: ${item.referencia}` : null,
+                      item.variante?.color || null,
+                      item.variante?.talla ? `Talla ${item.variante.talla}` : null,
+                    ].filter(Boolean).join(' · ')
+                    return (
+                      <li key={item._id + (item.variante ? `-${item.variante.color}-${item.variante.talla}` : '')} className="group flex gap-4 py-5">
+                        <span className="isolate h-24 w-20 shrink-0 overflow-hidden bg-[#F6F6F6] transition-colors duration-300 group-hover:bg-[#EFEFEF]">
+                          <img src={item.imagen} alt={item.nombre} className="h-full w-full object-contain mix-blend-multiply p-1 transition-transform duration-300 group-hover:scale-105" />
+                        </span>
+                        <div className="flex min-w-0 flex-1 flex-col">
+                          <p className="text-sm font-semibold text-ink">{item.nombre}</p>
+                          {detail && <p className="mt-1 text-xs text-neutral-500">{detail}</p>}
+                          <div className="mt-2 flex items-baseline gap-2">
+                            <span className="text-sm font-semibold text-ink">${price?.toLocaleString('es-CO')}</span>
+                            {onSale && (
+                              <span className="text-xs text-neutral-400 line-through">${item.precioNormal?.toLocaleString('es-CO')}</span>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            className="mt-3 inline-flex w-fit items-center gap-1.5 bg-transparent p-0 text-xs text-neutral-500 transition-colors duration-300 hover:text-red-700"
+                            onClick={() => item.variante ? removeFromCart(item._id, item.variante) : removeFromCart(item._id)}
+                          >
+                            <Trash2 strokeWidth={1.5} className="h-3.5 w-3.5" />
+                            Eliminar
+                          </button>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </div>
+
+            {cart.length > 0 && (
+              <footer className="border-t border-neutral-200 px-6 py-5">
+                <div className="flex items-center justify-between text-sm text-neutral-500">
+                  <span>Subtotal</span>
+                  <span>${cartTotal.toLocaleString('es-CO')}</span>
+                </div>
+                <div className="mt-2 flex items-center justify-between">
+                  <span className="text-xs uppercase tracking-wider text-ink">Total</span>
+                  <span className="font-serif text-3xl text-ink">${cartTotal.toLocaleString('es-CO')}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleWhatsAppClick}
+                  className="mt-5 flex w-full items-center justify-center gap-2 bg-ink py-4 text-[11px] font-medium uppercase tracking-[0.16em] text-white transition-all duration-300 ease-out hover:bg-gold hover:text-ink"
+                >
+                  <FaWhatsapp className="text-base" />
+                  Finalizar pedido por WhatsApp
+                </button>
+                <button
+                  type="button"
+                  className="mt-3 w-full bg-transparent py-2 text-xs text-neutral-500 transition-colors duration-300 hover:text-red-700"
+                  onClick={clearCart}
+                >
+                  Vaciar carrito
+                </button>
+              </footer>
+            )}
+          </aside>
+        </div>
+      )}
+
       {showFavorites && (
-        <div className="fixed inset-0 bg-black/40 z-[9998] flex items-center justify-center">
-          <div className="bg-white rounded-2xl p-8 shadow-2xl relative min-w-[340px] max-w-lg w-full animate-fade-in-up">
-            <button
-              className="absolute top-2 right-2 text-gold text-2xl p-0 bg-transparent border-none shadow-none hover:text-dark transition"
-              onClick={() => setShowFavorites(false)}
-              style={{ background: 'transparent' }}
-              aria-label="Cerrar"
-            >
-              <FaTimes />
+        <div className="fixed inset-0 z-[10001] flex items-end justify-center bg-black/40 sm:items-center" onClick={() => setShowFavorites(false)}>
+          <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto bg-white p-6 animate-fade-in-up sm:p-8" onClick={e => e.stopPropagation()}>
+            <button type="button" className="absolute right-4 top-4 bg-transparent p-1" onClick={() => setShowFavorites(false)} aria-label="Cerrar">
+              <X strokeWidth={1.5} className="h-5 w-5" />
             </button>
-            <h3 className="text-2xl font-bold mb-6 text-gold text-center font-serif flex items-center justify-center gap-2">
-              <FaHeart className="inline text-pink-500" /> Favoritos
-            </h3>
+            <p className="text-[11px] uppercase tracking-[0.22em] text-gold">Guardados</p>
+            <h3 className="mt-1 font-serif text-3xl font-medium text-ink">Favoritos</h3>
             {favorites.length === 0 ? (
-              <p className="text-black text-center mb-4">No tienes productos favoritos.</p>
+              <p className="py-10 text-center text-sm font-light text-warm-gray">No tienes productos favoritos.</p>
             ) : (
-              <ul className="divide-y divide-gold/30 max-h-80 overflow-y-auto">
+              <ul className="mt-6 max-h-80 divide-y divide-black/[0.06] overflow-y-auto">
                 {favorites.map(item => (
-                  <li key={item._id} className="flex items-center gap-4 py-3">
-                    <img src={item.imagen} alt={item.nombre} className="w-14 h-14 object-cover rounded-lg border border-gold" />
-                    <div className="flex-1">
-                      <div className="font-bold text-black">{item.nombre}</div>
-                      {item.referencia && (
-                        <div className="text-sm text-gray-600">Ref: {item.referencia}</div>
-                      )}
-                      <div className="text-gold font-bold text-base">${item.precioNormal?.toLocaleString()}</div>
-                    </div>
+                  <li key={item._id} className="group flex items-center gap-4 py-4">
                     <button
-                      className="text-red-500 hover:text-gold text-xl ml-2 p-0 bg-transparent border-none shadow-none"
+                      type="button"
+                      className="flex min-w-0 flex-1 items-center gap-4 bg-transparent text-left"
+                      onClick={() => {
+                        setShowFavorites(false)
+                        onOpenProduct?.(item)
+                      }}
+                    >
+                      <span className="isolate h-16 w-14 shrink-0 overflow-hidden bg-[#F6F6F6] transition-colors duration-300 group-hover:bg-[#EFEFEF]">
+                        <img src={item.imagen} alt="" className="h-full w-full object-contain mix-blend-multiply transition-transform duration-300 group-hover:scale-105" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm text-ink">{item.nombre}</span>
+                        {item.referencia && <span className="block text-xs text-warm-gray">Ref: {item.referencia}</span>}
+                        <span className="mt-1 block text-sm">${item.precioNormal?.toLocaleString()}</span>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="bg-transparent p-1 text-warm-gray hover:text-ink"
                       onClick={() => toggleFavorite(item)}
                       title="Eliminar de favoritos"
-                      style={{ background: 'transparent' }}
+                      aria-label="Eliminar de favoritos"
                     >
-                      <FaTimes />
+                      <X strokeWidth={1.5} className="h-4 w-4" />
                     </button>
                   </li>
                 ))}
@@ -811,26 +931,22 @@ function Navbar({ onCategoryNav }) {
         </div>
       )}
 
-      {/* Modal Login */}
       {showLogin && (
-        <div className="fixed inset-0 bg-black/40 z-[9998] flex items-center justify-center">
+        <div className="fixed inset-0 z-[10001] flex items-center justify-center bg-black/40 px-4" onClick={() => setShowLogin(false)}>
           <form
-            className="bg-white rounded-2xl p-8 shadow-2xl relative min-w-[320px] max-w-xs w-full animate-fade-in-up flex flex-col gap-4"
+            className="relative w-full max-w-sm bg-white p-8 animate-fade-in-up"
             onSubmit={handleLogin}
+            onClick={e => e.stopPropagation()}
           >
-            <button
-              className="absolute top-2 right-2 text-gold text-2xl p-0 bg-transparent border-none shadow-none hover:text-dark transition"
-              onClick={() => setShowLogin(false)}
-              type="button"
-              aria-label="Cerrar"
-            >
-              <FaTimes />
+            <button type="button" className="absolute right-4 top-4 bg-transparent p-1" onClick={() => setShowLogin(false)} aria-label="Cerrar">
+              <X strokeWidth={1.5} className="h-5 w-5" />
             </button>
-            <h3 className="text-xl font-bold text-gold text-center font-serif mb-2">Iniciar sesión</h3>
+            <p className="text-[11px] uppercase tracking-[0.22em] text-gold">Acceso</p>
+            <h3 className="mt-1 font-serif text-3xl font-medium text-ink">Iniciar sesión</h3>
             <input
               type="input"
               placeholder="Correo"
-              className="border border-gold rounded px-3 py-2 text-black"
+              className="mt-8 w-full border-0 border-b border-black/15 bg-transparent py-2 text-sm outline-none"
               value={loginData.email}
               onChange={e => setLoginData({ ...loginData, email: e.target.value.toLowerCase() })}
               required
@@ -838,15 +954,15 @@ function Navbar({ onCategoryNav }) {
             <input
               type="password"
               placeholder="Contraseña"
-              className="border border-gold rounded px-3 py-2 text-black"
+              className="mt-4 w-full border-0 border-b border-black/15 bg-transparent py-2 text-sm outline-none"
               value={loginData.password}
               onChange={e => setLoginData({ ...loginData, password: e.target.value })}
               required
             />
-            {loginError && <div className="text-red-500 text-sm">{loginError}</div>}
+            {loginError && <div className="mt-3 text-sm text-red-600">{loginError}</div>}
             <button
               type="submit"
-              className="bg-gold text-dark font-bold py-2 rounded shadow hover:bg-dark hover:text-gold border-2 border-gold transition"
+              className="mt-8 w-full bg-ink py-3.5 text-[11px] font-medium uppercase tracking-[0.18em] text-white transition-all duration-300 ease-out hover:bg-gold hover:text-ink"
               disabled={loadingLogin}
             >
               {loadingLogin ? 'Ingresando...' : 'Ingresar'}
@@ -854,7 +970,7 @@ function Navbar({ onCategoryNav }) {
           </form>
         </div>
       )}
-    </nav>
+    </header>
   )
 }
 

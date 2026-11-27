@@ -1,18 +1,43 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useCart } from '../context/CartContext'
 import { useFavorites } from '../context/FavoritesContext'
-import { FaShoppingCart, FaHeart } from 'react-icons/fa'
-import zapatoImg from '../assets/zapato.jpg'
+import { Heart, ShoppingBag, X } from 'lucide-react'
 import CategoryCard from './CategoryCard'
 
-function ProductCard({ product, categoriasMap }) {
+function etiquetaCategoria(product, categoriasMap) {
+  const hoja = product?.categoria
+  if (!hoja?.nombre && !hoja?._id) return ''
+  const ruta = []
+  const vistos = new Set()
+  let actual = hoja
+  let intentos = 0
+  while (actual && intentos < 8) {
+    const id = String(actual._id || actual)
+    if (vistos.has(id)) break
+    vistos.add(id)
+    const nodo = categoriasMap?.[id] || actual
+    if (nodo?.nombre) ruta.unshift(nodo.nombre)
+    const padreId = nodo?.padre?._id || nodo?.padre
+    if (!padreId || !categoriasMap?.[String(padreId)]) break
+    actual = categoriasMap[String(padreId)]
+    intentos += 1
+  }
+  if (ruta.length <= 1) return ruta[0] || hoja.nombre || ''
+  return ruta.slice(-2).join(' · ')
+}
+
+function ProductCard({ product, categoriasMap, modalOnly = false, onCloseDetail, tono = 'claro' }) {
   const { cart, addToCart, removeFromCart } = useCart()
   const { favorites, toggleFavorite } = useFavorites()
-  const [showModal, setShowModal] = useState(false)
+  const [detailOpen, setDetailOpen] = useState(modalOnly)
+  const imgRef = useRef(null)
+  const [foto, setFoto] = useState({ src: product.imagen, lista: false, fallo: false })
+  if (foto.src !== product.imagen) setFoto({ src: product.imagen, lista: false, fallo: false })
+  const fotoLista = foto.lista && foto.src === product.imagen
+  const fotoFallo = foto.fallo && foto.src === product.imagen
   const [manualTalla, setManualTalla] = useState("")
   const [error, setError] = useState("")
-  // Estado para mostrar imagen completa
-  const [showImageModal, setShowImageModal] = useState(false)
+  const tallas = [...new Set((product.variantes || []).map(v => v.talla).filter(Boolean))]
 
   // Mejorada: busca "calzado" en toda la jerarquía usando categoriasMap
   function isCalzado(prod) {
@@ -48,7 +73,7 @@ function ProductCard({ product, categoriasMap }) {
         return
       }
       addToCart({ ...product, variante: { talla: manualTalla } })
-      setShowModal(false)
+      closeDetail()
       setError("")
       setManualTalla("")
     } else {
@@ -56,12 +81,21 @@ function ProductCard({ product, categoriasMap }) {
     }
   }
 
+  const openDetail = () => {
+    setDetailOpen(true)
+    setError("")
+    setManualTalla("")
+  }
+
+  const closeDetail = () => {
+    setDetailOpen(false)
+    onCloseDetail?.()
+  }
+
   // Nuevo: toggle del carrito
   const handleCartClick = () => {
     if (isCalzado(product)) {
-      setShowModal(true)
-      setManualTalla("")
-      setError("")
+      openDetail()
     } else {
       // Si ya está en el carrito, quitarlo
       if (cart.some(p => p._id === product._id && !p.variante)) {
@@ -81,100 +115,231 @@ function ProductCard({ product, categoriasMap }) {
     const yaEnCarrito = cart.some(p => p._id === product._id && p.variante && p.variante.talla === manualTalla)
     if (yaEnCarrito) {
       removeFromCart(product._id, { talla: manualTalla })
-      setShowModal(false)
+      closeDetail()
       setManualTalla("")
       setError("")
     } else {
       addToCart({ ...product, variante: { talla: manualTalla } })
-      setShowModal(false)
+      closeDetail()
       setManualTalla("")
       setError("")
     }
   }
 
+  useEffect(() => {
+    const img = imgRef.current
+    if (img?.complete && img.naturalWidth > 0) {
+      setFoto((actual) => ({ ...actual, lista: true }))
+    }
+  }, [product.imagen])
+
+  useEffect(() => {
+    if (!detailOpen) return
+    const onKey = (e) => {
+      if (e.key === 'Escape') closeDetail()
+    }
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [detailOpen])
+
+  const onSale = Boolean(product.precioOferta && product.precioOferta < product.precioNormal)
+  const currentPrice = onSale ? product.precioOferta : product.precioNormal
+  const discountValue = onSale
+    ? (product.descuento || Math.round((1 - currentPrice / product.precioNormal) * 100))
+    : 0
+  const etiqueta = etiquetaCategoria(product, categoriasMap)
+  const actionLabel = isCalzado(product)
+    ? 'Ver opciones'
+    : (inCart ? 'Quitar del carrito' : 'Añadir al carrito')
+
+  const onAction = (e) => {
+    e.stopPropagation()
+    if (isCalzado(product)) openDetail()
+    else handleCartClick()
+  }
+
+  const sizeInCart = cart.some(p => p._id === product._id && p.variante && p.variante.talla === manualTalla)
+  const modalCta = isCalzado(product)
+    ? (sizeInCart ? 'Quitar del carrito' : 'Añadir al carrito')
+    : (inCart ? 'Quitar del carrito' : 'Añadir al carrito')
+
+  const confirmDetail = () => {
+    if (isCalzado(product)) handleAddOrRemoveCalzado()
+    else {
+      handleCartClick()
+      closeDetail()
+    }
+  }
+
+  const oscuro = tono === 'oscuro'
+  const pozo = tono === 'crema'
+    ? 'bg-white hover:bg-[#F6F4F0] group-hover:bg-[#F6F4F0]'
+    : 'bg-[#F5F5F5] hover:bg-[#EFEFEF] group-hover:bg-[#EFEFEF]'
+
   return (
-    <div className="flex flex-col items-center bg-white border border-gold rounded-2xl p-4 shadow-lg hover:shadow-xl transition-shadow group">
-      <div className="w-full aspect-square overflow-hidden rounded-xl mb-3 cursor-pointer" onClick={handleCartClick}>
-        <img
-          src={product.imagen || zapatoImg}
-          alt={product.nombre}
-          className="w-full h-full object-contain object-center transition-transform duration-300 group-hover:scale-105 bg-white"
-          onClick={e => { e.stopPropagation(); setShowImageModal(true); }}
-          style={{ cursor: 'zoom-in' }}
-        />
+    <article className="group flex flex-col text-left">
+      <div className={`relative isolate flex aspect-[4/3] items-center justify-center overflow-hidden p-8 transition-colors duration-300 md:p-10 ${pozo} ${oscuro ? 'rounded-md' : ''} ${modalOnly ? 'hidden' : ''}`}>
+        {onSale && (
+          <span className="absolute left-3 top-3 z-10 bg-[#C5A059] px-2 py-1 text-[11px] font-semibold text-[#111111]">
+            -{discountValue}%
+          </span>
+        )}
+        <button
+          type="button"
+          className="absolute right-3 top-3 z-10 bg-transparent p-1 text-ink transition-colors duration-300 hover:text-gold"
+          onClick={(e) => { e.stopPropagation(); toggleFavorite(product) }}
+          aria-label={inFavorites ? 'Quitar de favoritos' : 'Agregar a favoritos'}
+        >
+          <Heart className="h-[18px] w-[18px]" strokeWidth={1.5} fill={inFavorites ? 'currentColor' : 'none'} />
+        </button>
+        {product.imagen && !fotoFallo ? (
+          <>
+            <div
+              className={`pointer-events-none absolute inset-0 bg-neutral-200/70 transition-opacity duration-300 ${fotoLista ? 'opacity-0' : 'animate-pulse opacity-100'}`}
+              aria-hidden="true"
+            />
+            <img
+              ref={imgRef}
+              src={product.imagen}
+              alt={product.nombre}
+              loading="lazy"
+              decoding="async"
+              onLoad={() => setFoto((actual) => ({ ...actual, lista: true }))}
+              onError={() => setFoto((actual) => ({ ...actual, fallo: true }))}
+              className={`h-full w-full max-h-[80%] max-w-[80%] cursor-zoom-in object-contain mix-blend-multiply transition-[opacity,transform] duration-300 group-hover:scale-105 ${fotoLista ? 'opacity-100' : 'opacity-0'}`}
+              onClick={openDetail}
+            />
+          </>
+        ) : (
+          <ShoppingBag className="h-10 w-10 text-neutral-300" strokeWidth={1.25} />
+        )}
+        <button
+          type="button"
+          className="absolute inset-x-0 bottom-0 z-10 translate-y-full bg-ink py-3 text-[11px] font-medium uppercase tracking-[0.18em] text-white transition-transform duration-300 ease-out group-hover:translate-y-0 max-md:hidden"
+          onClick={onAction}
+        >
+          {actionLabel}
+        </button>
       </div>
-      <div className="w-full text-center">
-        <h3 className="font-bold text-black text-lg mb-2 font-serif">{product.nombre}</h3>
-        <p className="text-black/70 text-sm mb-3 line-clamp-2">{product.descripcion}</p>
-        <div className="flex justify-center items-center gap-2 mb-3">
-          {product.esOferta ? (
-            <>
-              <span className="text-red-500 font-bold text-lg">${product.precioOferta?.toLocaleString()}</span>
-              <span className="text-black/50 line-through">${product.precioNormal?.toLocaleString()}</span>
-              <span className="bg-red-500 text-white text-xs px-2 py-1 rounded-full">-{product.descuento}%</span>
-            </>
-          ) : (
-            <span className="text-gold font-bold text-xl">${product.precioNormal?.toLocaleString()}</span>
+      <div className={`pt-4 ${modalOnly ? 'hidden' : ''}`}>
+        {etiqueta && (
+          <p className="mb-1 truncate text-[10px] font-medium uppercase tracking-wider text-neutral-400 sm:text-[11px]">
+            {etiqueta}
+          </p>
+        )}
+        <h3 className={`text-sm font-medium ${oscuro ? 'text-white' : 'text-[#111111]'}`}>{product.nombre}</h3>
+        <div className="mt-2 flex items-baseline gap-2">
+          <span className={`text-sm font-semibold ${oscuro ? 'text-[#E6C785]' : 'text-ink'}`}>${currentPrice?.toLocaleString('es-CO')}</span>
+          {onSale && (
+            <span className="text-xs text-neutral-400 line-through">${product.precioNormal?.toLocaleString('es-CO')}</span>
           )}
         </div>
-        <div className="flex justify-center items-center gap-3">
-          <button
-            className={`text-3xl bg-transparent p-0 m-0 shadow-none border-none transition ${inFavorites ? 'text-red-500' : 'text-gold hover:text-red-500'}`}
-            onClick={() => toggleFavorite(product)}
-            aria-label={inFavorites ? "Quitar de favoritos" : "Agregar a favoritos"}
-            style={{ background: 'transparent' }}
-          >
-            <FaHeart />
-          </button>
-          <button
-            className={`text-3xl bg-transparent p-0 m-0 shadow-none border-none transition ${inCart ? 'text-black' : 'text-gold hover:text-black'}`}
-            onClick={handleCartClick}
-            aria-label={inCart ? "Quitar del carrito" : "Agregar al carrito"}
-            style={{ background: 'transparent' }}
-          >
-            <FaShoppingCart />
-          </button>
-        </div>
+        <button
+          type="button"
+          className={`mt-3 px-3 py-2 text-[11px] uppercase tracking-wider transition-all duration-300 ease-out md:hidden ${oscuro ? 'border border-white/25 text-white hover:border-[#C5A059] hover:text-[#E6C785]' : 'border border-neutral-300 text-ink hover:border-ink'}`}
+          onClick={onAction}
+        >
+          {actionLabel}
+        </button>
       </div>
-      {/* Modal para ver imagen completa */}
-      {showImageModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70" onClick={() => setShowImageModal(false)}>
-          <div className="bg-white rounded-2xl shadow-lg p-4 max-w-2xl w-full flex flex-col items-center relative animate-fade-in" onClick={e => e.stopPropagation()}>
-            <button className="absolute top-2 right-2 bg-transparent text-black text-xl font-bold" onClick={() => setShowImageModal(false)}>&times;</button>
-            <img
-              src={product.imagen || zapatoImg}
-              alt={product.nombre}
-              className="w-full max-h-[80vh] object-contain rounded-xl"
-              style={{ background: '#fff' }}
-            />
-            <div className="mt-2 text-center text-black font-bold">{product.nombre}</div>
-            <div className="text-black/70 text-sm text-center">{product.descripcion}</div>
-          </div>
-        </div>
-      )}
-      {/* Modal de talla solo para calzado */}
-      {showModal && isCalzado(product) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-2xl shadow-lg p-6 w-full max-w-xs relative animate-fade-in">
-            <button className="absolute top-2 right-2 bg-transparent text-black text-xl font-bold" onClick={() => setShowModal(false)}>&times;</button>
-            <h3 className="text-lg font-bold text-gold mb-2 font-serif">Escribe la talla</h3>
-            <input
-              type="text"
-              className="border rounded px-2 py-1 w-full text-black mb-2"
-              placeholder="Ej: 38, 39, 40..."
-              value={manualTalla}
-              onChange={e => { setManualTalla(e.target.value); setError("") }}
-              autoFocus
-            />
-            {error && <div className="text-red-500 text-sm mb-2">{error}</div>}
+
+      {detailOpen && (
+        <div
+          className="fixed inset-0 z-[10002] flex items-end justify-center bg-black/50 backdrop-blur-sm md:items-center md:p-8"
+          onClick={closeDetail}
+          role="dialog"
+          aria-modal="true"
+          aria-label={product.nombre}
+        >
+          <div
+            className="relative flex max-h-[92vh] w-full flex-col overflow-y-auto bg-white md:max-h-[85vh] md:max-w-5xl md:flex-row"
+            onClick={e => e.stopPropagation()}
+          >
             <button
-              className="w-full bg-gold text-dark font-bold py-2 rounded mt-2 hover:bg-dark hover:text-gold transition"
-              onClick={handleAddOrRemoveCalzado}
-            >{cart.some(p => p._id === product._id && p.variante && p.variante.talla === manualTalla) ? 'Quitar del carrito' : 'Agregar al carrito'}</button>
+              type="button"
+              className="absolute right-4 top-4 z-10 bg-transparent p-1 text-ink transition-colors duration-300 hover:text-gold"
+              onClick={closeDetail}
+              aria-label="Cerrar"
+            >
+              <X strokeWidth={1.5} className="h-5 w-5" />
+            </button>
+            <div className="group/photo isolate flex items-center justify-center bg-[#F6F6F6] transition-colors duration-300 hover:bg-[#EFEFEF] md:w-[55%]">
+              {product.imagen && !fotoFallo ? (
+                <img
+                  src={product.imagen}
+                  alt={product.nombre}
+                  onError={() => setFoto((actual) => ({ ...actual, fallo: true }))}
+                  className="max-h-[46vh] w-full object-contain mix-blend-multiply p-8 transition-transform duration-300 group-hover/photo:scale-105 md:max-h-[78vh]"
+                />
+              ) : (
+                <ShoppingBag className="h-10 w-10 text-neutral-300" strokeWidth={1.25} />
+              )}
+            </div>
+            <div className="flex flex-col px-6 py-8 md:w-[45%] md:px-10 md:py-12">
+              <p className="pr-8 text-xs uppercase tracking-wider text-neutral-500">
+                {product.categoria?.nombre}
+                {product.referencia ? ` · Ref. ${product.referencia}` : ''}
+              </p>
+              <h3 className="mt-3 font-serif text-4xl font-medium leading-none text-ink">{product.nombre}</h3>
+              <div className="mt-4 flex items-baseline gap-3">
+                <span className="text-lg font-semibold text-ink">${currentPrice?.toLocaleString('es-CO')}</span>
+                {onSale && (
+                  <>
+                    <span className="text-sm text-neutral-400 line-through">${product.precioNormal?.toLocaleString('es-CO')}</span>
+                    <span className="bg-ink px-2 py-0.5 text-[11px] font-medium text-white">-{discountValue}%</span>
+                  </>
+                )}
+              </div>
+              {product.descripcion && (
+                <p className="mt-5 text-sm leading-relaxed text-neutral-500">{product.descripcion}</p>
+              )}
+
+              {isCalzado(product) && (
+                <div className="mt-8">
+                  <p className="text-xs uppercase tracking-wider text-neutral-500">Talla</p>
+                  {tallas.length > 0 ? (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {tallas.map(talla => (
+                        <button
+                          key={talla}
+                          type="button"
+                          onClick={() => { setManualTalla(talla); setError("") }}
+                          className={`h-11 min-w-11 border px-2 text-sm transition-all duration-300 ease-out ${manualTalla === talla ? 'border-2 border-ink text-ink' : 'border-neutral-300 text-neutral-600 hover:border-ink'}`}
+                        >
+                          {talla}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <input
+                      type="text"
+                      className="mt-3 w-full border-0 border-b border-neutral-300 bg-transparent py-2 text-sm text-ink outline-none"
+                      placeholder="Ej: 38, 39, 40"
+                      value={manualTalla}
+                      onChange={e => { setManualTalla(e.target.value); setError("") }}
+                    />
+                  )}
+                  {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
+                </div>
+              )}
+
+              <button
+                type="button"
+                className="mt-8 w-full bg-ink py-4 text-[11px] font-medium uppercase tracking-[0.2em] text-white transition-all duration-300 ease-out hover:bg-gold hover:text-ink"
+                onClick={confirmDetail}
+              >
+                {modalCta}
+              </button>
+            </div>
           </div>
         </div>
       )}
-    </div>
+    </article>
   )
 }
 
@@ -198,6 +363,14 @@ function CategoryLanding({ category, onBack, initialSub, initialSubSub }) {
   const [selectedSubSub, setSelectedSubSub] = useState(null)
   const [productos, setProductos] = useState([])
   const [categoriasMap, setCategoriasMap] = useState({})
+  const [cargando, setCargando] = useState(true)
+  const categoriaId = category?._id
+  const [vistaCategoria, setVistaCategoria] = useState(categoriaId)
+  if (vistaCategoria !== categoriaId) {
+    setVistaCategoria(categoriaId)
+    setSelectedSub(initialSub || null)
+    setSelectedSubSub(initialSubSub || null)
+  }
 
 
   // Cargar productos y categorías de la API
@@ -206,9 +379,11 @@ function CategoryLanding({ category, onBack, initialSub, initialSubSub }) {
       try {
         const res = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/v1/productos`)
         const data = await res.json()
-        setProductos(data)
+        setProductos(Array.isArray(data) ? data : [])
       } catch (error) {
         console.error('Error cargando productos:', error)
+      } finally {
+        setCargando(false)
       }
     }
     const fetchCategorias = async () => {
@@ -251,15 +426,17 @@ function CategoryLanding({ category, onBack, initialSub, initialSubSub }) {
   if (!selectedSub) {
     console.log('Entrando en raíz de categoría')
     return (
-      <div className="rounded-2xl p-8 border-2 border-gold shadow-lg mt-8 bg-white">
+      <div>
         <button
           onClick={onBack}
-          className="mb-6 text-black hover:underline font-bold bg-transparent"
+          className="mb-8 bg-transparent text-xs uppercase tracking-wider text-neutral-600 transition-colors duration-300 ease-out hover:text-ink"
+          type="button"
         >
           ← Volver a categorías
         </button>
-        <h2 className="text-4xl font-bold text-gold mb-4 font-serif">{category.nombre}</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-8">
+        <p className="text-[11px] uppercase tracking-[0.28em] text-gold">Colección</p>
+        <h2 className="mt-2 font-serif text-4xl font-medium text-ink md:text-5xl">{category.nombre}</h2>
+        <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 md:gap-8 lg:grid-cols-3">
           {category.subcategories?.map((sub) => {
             // Obtener todos los ids de la subcategoría y descendientes
             const ids = getAllCategoryIds(sub, categoriasMap)
@@ -281,6 +458,7 @@ function CategoryLanding({ category, onBack, initialSub, initialSubSub }) {
                   subcategories={sub.subcategories}
                   description={sub.subcategories && sub.subcategories.length > 0 ? sub.subcategories.map(ssub => ssub.nombre).join(', ') : ''}
                   images={images}
+                  cargando={cargando}
                 />
               </div>
             )
@@ -294,15 +472,16 @@ function CategoryLanding({ category, onBack, initialSub, initialSubSub }) {
   if (selectedSub && selectedSub.subcategories && selectedSub.subcategories.length > 0 && !selectedSubSub) {
   
     return (
-      <div className="rounded-2xl p-8 border-2 border-gold shadow-lg mt-8 bg-white">
+      <div>
         <button
           onClick={() => setSelectedSub(null)}
-          className="mb-6 text-black hover:underline font-bold bg-transparent"
+          className="mb-8 bg-transparent text-xs uppercase tracking-wider text-neutral-600 transition-colors duration-300 ease-out hover:text-ink"
+          type="button"
         >
           ← Volver a {category.nombre}
         </button>
-        <h2 className="text-3xl font-bold text-gold mb-4 font-serif">{selectedSub.nombre}</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-8">
+        <h2 className="font-serif text-4xl font-medium text-ink md:text-5xl">{selectedSub.nombre}</h2>
+        <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 md:gap-8 lg:grid-cols-3">
           {selectedSub.subcategories.map((ssub) => {
             const ids = getAllCategoryIds(ssub, categoriasMap)
             const subProducts = productos.filter(p => p.categoria && ids.includes(p.categoria._id) && p.imagen)
@@ -321,6 +500,7 @@ function CategoryLanding({ category, onBack, initialSub, initialSubSub }) {
                   subcategories={ssub.subcategories}
                   description={''}
                   images={images}
+                  cargando={cargando}
                 />
               </div>
             )
@@ -342,34 +522,23 @@ function CategoryLanding({ category, onBack, initialSub, initialSubSub }) {
 
 
     return (
-      <div className="rounded-2xl p-8 border-2 border-gold shadow-lg mt-8 bg-white">
+      <div>
         <button
           onClick={() => setSelectedSub(null)}
-          className="mb-6 text-black hover:underline font-bold bg-transparent"
+          className="mb-8 bg-transparent text-xs uppercase tracking-wider text-neutral-600 transition-colors duration-300 ease-out hover:text-ink"
+          type="button"
         >
           ← Volver a {category.nombre}
         </button>
-        <h2 className="text-3xl font-bold text-gold mb-4 font-serif">{selectedSub.nombre}</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-8">
+        <h2 className="font-serif text-4xl font-medium text-ink md:text-5xl">{selectedSub.nombre}</h2>
+        <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 md:gap-8 lg:grid-cols-3">
           {filteredProducts.length > 0 ? (
             filteredProducts.map(product => (
               <ProductCard key={product._id} product={product} categoriasMap={categoriasMap} />
             ))
           ) : (
-            <div className="col-span-full text-center text-black">
+            <div className="col-span-full py-16 text-center text-sm font-light text-warm-gray">
               No hay productos en esta subcategoría.
-              <br />
-              <small className="text-gray-500">
-                Debug: selectedSub._id = {selectedSub._id}
-                <br />
-                Total productos: {productos.length}
-                <br />
-                Productos activos: {productos.filter(p => p.activa).length}
-                <br />
-                Productos con categoría: {productos.filter(p => p.categoria).length}
-                <br />
-                IDs de categoría incluidos: {ids.join(', ')}
-              </small>
             </div>
           )}
         </div>
@@ -392,15 +561,16 @@ function CategoryLanding({ category, onBack, initialSub, initialSubSub }) {
     console.log('IDs for sub-sub:', ids)
 
     return (
-      <div className="rounded-2xl p-8 border-2 border-gold shadow-lg mt-8 bg-white">
+      <div>
         <button
           onClick={() => setSelectedSubSub(null)}
-          className="mb-6 text-black hover:underline font-bold bg-transparent"
+          className="mb-8 bg-transparent text-xs uppercase tracking-wider text-neutral-600 transition-colors duration-300 ease-out hover:text-ink"
+          type="button"
         >
           ← Volver a {selectedSub.nombre}
         </button>
-        <h2 className="text-3xl font-bold text-gold mb-4 font-serif">{selectedSubSub.nombre}</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-8">
+        <h2 className="font-serif text-4xl font-medium text-ink md:text-5xl">{selectedSubSub.nombre}</h2>
+        <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 md:gap-8 lg:grid-cols-3">
           {filteredProducts.length > 0 ? (
             filteredProducts.map(product => (
               <ProductCard key={product._id} product={product} categoriasMap={categoriasMap} />
@@ -414,4 +584,5 @@ function CategoryLanding({ category, onBack, initialSub, initialSubSub }) {
   }
 }
 
+export { ProductCard, etiquetaCategoria }
 export default CategoryLanding

@@ -1,19 +1,27 @@
 import React, { useState, useEffect } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { ArrowRight } from 'lucide-react'
 import Navbar from './components/Navbar'
 import Hero from './components/Hero'
-import FeaturedSection from './components/FeaturedSection'
 import Footer from './components/Footer'
 import CategoryCard from './components/CategoryCard'
-import CategoryLanding from './components/CategoryLanding'
-import bgTexture from './assets/bg-texture.png'
+import CategoryLanding, { ProductCard } from './components/CategoryLanding'
+import ValueStrip from './components/ValueStrip'
+import Catalogo from './pages/Catalogo'
+import HomeSections from './components/HomeSections'
 import logo from './assets/logo.png'
 function App() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const enCatalogo = location.pathname === '/productos'
   const [selectedCategory, setSelectedCategory] = useState(null)
   const [categorias, setCategorias] = useState([])
   const [categoriaTree, setCategoriaTree] = useState({})
   const [mainCategories, setMainCategories] = useState([])
   const [productos, setProductos] = useState([])
   const [showInfoModal, setShowInfoModal] = useState(true)
+  const [productoDetalle, setProductoDetalle] = useState(null)
+  const [datosListos, setDatosListos] = useState(false)
 
   // Cargar datos de la API
   useEffect(() => {
@@ -28,8 +36,10 @@ function App() {
         const prodRes = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/v1/productos`)
         const productosData = await prodRes.json()
         setProductos(productosData)
+        setDatosListos(true)
       } catch (error) {
         console.error('Error cargando datos:', error)
+        setDatosListos(true)
       }
     }
 
@@ -152,6 +162,7 @@ function App() {
 
   // Nuevo handler para navegación desde el Navbar
   const handleCategoryNav = (cat, sub, subsub) => {
+    if (location.pathname !== '/') navigate('/')
     if (cat && sub && subsub) {
       // Para categorías con sub-subcategorías
       setSelectedCategory({
@@ -174,72 +185,103 @@ function App() {
     }, 100)
   }
 
+  const abrirProducto = (product) => {
+    const catId = product?.categoria?._id || product?.categoria
+    const chain = []
+    const vistos = new Set()
+    let actual = categorias.find(cat => String(cat._id) === String(catId))
+    while (actual && !vistos.has(String(actual._id))) {
+      vistos.add(String(actual._id))
+      chain.unshift(actual)
+      actual = actual.padre ? categorias.find(cat => String(cat._id) === String(actual.padre)) : null
+    }
+    const raiz = mainCategories.find(cat => String(cat._id) === String(chain[0]?._id))
+    if (raiz) {
+      const sub = chain[1]
+        ? raiz.subcategories?.find(item => String(item._id) === String(chain[1]._id)) || { _id: chain[1]._id, nombre: chain[1].nombre, subcategories: [] }
+        : null
+      const subsub = chain[2] && sub
+        ? (sub.subcategories || []).find(item => String(item._id) === String(chain[2]._id)) || { _id: chain[2]._id, nombre: chain[2].nombre }
+        : null
+      if (sub && subsub) handleCategoryNav(raiz, sub, subsub)
+      else if (sub) handleCategoryNav(raiz, sub)
+      else handleCategoryNav(raiz)
+    }
+    setShowInfoModal(false)
+    setProductoDetalle(product)
+  }
+
+  const mapaCategorias = Object.fromEntries(categorias.map(cat => [cat._id, cat]))
+
   return (
     <div className="bg-white min-h-screen flex flex-col">
       {/* Modal informativo al ingresar */}
-      {showInfoModal && (
-        <div className="fixed inset-0 bg-black/70 z-[9998] flex items-center justify-center animate-fade-in-up">
-          <div className="bg-white rounded-3xl shadow-2xl p-8 max-w-sm w-full flex flex-col items-center relative border-2 border-gold/50 overflow-hidden">
-            {/* Elementos decorativos de fondo */}
-            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-gold via-yellow-400 to-gold"></div>
-            <div className="absolute -top-20 -right-20 w-40 h-40 bg-gold/10 rounded-full blur-3xl"></div>
-            <div className="absolute -bottom-20 -left-20 w-32 h-32 bg-yellow-400/10 rounded-full blur-3xl"></div>
-            
+      {showInfoModal && !enCatalogo && (
+        <div className="fixed inset-0 z-[10002] flex items-center justify-center bg-black/50 px-4 animate-fade-in-up">
+          <div className="relative flex w-full max-w-sm flex-col items-center bg-white px-8 py-10">
             <button
-              className="absolute top-3 right-3 text-gold hover:text-dark transition-all duration-300 text-2xl p-2 bg-white/80 hover:bg-gold/20 rounded-full hover:scale-110 shadow-lg"
+              className="absolute right-3 top-3 bg-transparent p-2 text-xl text-ink transition-colors duration-300 hover:text-gold"
               onClick={() => setShowInfoModal(false)}
               aria-label="Cerrar"
               type="button"
             >
               ×
             </button>
-            
-            <div className="relative mb-6">
-              <img src={logo} alt="CalzaOro logo" className="h-24 w-24 object-contain drop-shadow-lg" />
-              <div className="absolute inset-0 bg-gold/20 rounded-full blur-xl opacity-60"></div>
-            </div>
-            
-            <h2 className="text-2xl font-bold text-gold text-center mb-4 font-serif bg-gradient-to-r from-gold to-yellow-500 bg-clip-text text-transparent">
-              ¿Cómo comprar?
+            <img src={logo} alt="CalzaOro" className="mb-5 h-16 w-16 object-contain" />
+            <p className="text-[11px] uppercase tracking-[0.28em] text-gold">CalzaOro</p>
+            <h2 className="mt-2 text-center font-serif text-4xl font-medium text-ink">
+              Cómo comprar
             </h2>
-            
-            <div className="space-y-3 text-center">
-              <p className="text-black text-base leading-relaxed">
-                Agrega los productos que te interesen al carrito y luego haz tu pedido fácilmente por 
-                <span className="font-bold text-green-600 mx-1">WhatsApp</span>.
-              </p>
-              <p className="text-black text-sm text-gray-600">
-                ¡Así de simple! Si tienes dudas, escríbenos.
-              </p>
-            </div>
-            
-            {/* Botón de acción */}
+            <p className="mt-4 text-center text-sm font-light leading-relaxed text-warm-gray">
+              Agrega los productos al carrito y envía tu pedido por WhatsApp. Si tienes dudas, escríbenos.
+            </p>
             <button
               onClick={() => setShowInfoModal(false)}
-              className="mt-6 bg-gradient-to-r from-gold to-yellow-500 text-black font-bold px-6 py-3 rounded-full shadow-lg hover:shadow-xl hover:scale-105 transition-all duration-300 transform hover:-translate-y-1"
+              className="mt-8 bg-ink px-8 py-3 text-[11px] font-medium uppercase tracking-[0.2em] text-white transition-all duration-300 ease-out hover:bg-gold hover:text-ink"
+              type="button"
             >
-              ¡Entendido!
+              Entendido
             </button>
           </div>
         </div>
       )}
-      <Navbar onCategoryNav={handleCategoryNav} />
-      <main className="container mx-auto px-4 pt-20 sm:pt-28 pb-12 flex-1">
+      <Navbar onCategoryNav={handleCategoryNav} onOpenProduct={abrirProducto} />
+      {productoDetalle && (
+        <ProductCard
+          product={productoDetalle}
+          categoriasMap={mapaCategorias}
+          modalOnly
+          onCloseDetail={() => setProductoDetalle(null)}
+        />
+      )}
+      <main className="flex-1 pt-24 sm:pt-[104px]">
+        {enCatalogo ? (
+          <Catalogo
+            productos={productos}
+            categorias={categorias}
+            categoriasMap={mapaCategorias}
+            familias={mainCategories}
+            cargando={!datosListos}
+          />
+        ) : (
+        <>
         <Hero />
-        <section id="categorias" className="mt-12">
+        <ValueStrip />
+        <section id="categorias" className="scroll-mt-28 bg-white">
+        <div className="mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-10 lg:py-14 xl:px-12 2xl:max-w-[1600px]">
           {!selectedCategory ? (
             <>
-              <div className="text-center mb-12">
-                <h2 className="text-4xl font-bold mb-4 text-black font-serif bg-gradient-to-r from-gold to-yellow-500 bg-clip-text text-transparent">
-                  Categorías de productos
+              <div className="mb-12 md:mb-16">
+                <p className="text-[11px] font-medium uppercase tracking-[0.32em] text-gold">Colección</p>
+                <h2 className="mt-3 font-serif text-4xl font-medium text-ink md:text-6xl">
+                  Categorías
                 </h2>
-                <p className="text-gray-600 text-lg max-w-2xl mx-auto leading-relaxed">
-                  Explora nuestra amplia colección de productos organizados por categorías para encontrar exactamente lo que buscas
+                <p className="mt-4 max-w-md text-sm font-light leading-relaxed text-warm-gray">
+                  Calzado, bolsos y accesorios organizados para que encuentres tu próximo esencial.
                 </p>
-                <div className="w-24 h-1 bg-gradient-to-r from-gold to-yellow-500 mx-auto mt-4 rounded-full"></div>
               </div>
-              
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-12">
+
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:gap-8 lg:grid-cols-3">
                 {mainCategories.map(cat => {
                   const subIds = [cat._id]
                   cat.subcategories?.forEach(sub => {
@@ -264,10 +306,20 @@ function App() {
                         subcategories={cat.subcategories}
                         description={`Explora nuestra colección de ${cat.nombre.toLowerCase()}`}
                         images={images}
+                        cargando={!datosListos}
                       />
                     </div>
                   )
                 })}
+              </div>
+              <div className="mt-12 flex justify-center">
+                <Link
+                  to="/productos"
+                  className="relative inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.18em] text-[#111111] transition-colors duration-300 hover:text-[#C5A059] after:absolute after:-bottom-1 after:left-0 after:h-px after:w-0 after:bg-[#C5A059] after:transition-all after:duration-300 hover:after:w-full"
+                >
+                  Ver todo el catálogo
+                  <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.5} />
+                </Link>
               </div>
             </>
           ) : (
@@ -278,7 +330,27 @@ function App() {
               initialSubSub={selectedCategory._initialSubSub}
             />
           )}
+        </div>
         </section>
+        {!selectedCategory && (
+          <HomeSections
+            productos={productos}
+            categorias={categorias}
+            mainCategories={mainCategories}
+            categoriasMap={mapaCategorias}
+            cargando={!datosListos}
+            onAbrir={handleCategoryNav}
+            onAbrirGrupo={(grupo) => {
+              if (location.pathname !== '/') navigate('/')
+              setSelectedCategory(grupo)
+              setTimeout(() => {
+                document.getElementById('categorias')?.scrollIntoView({ behavior: 'smooth' })
+              }, 100)
+            }}
+          />
+        )}
+        </>
+        )}
       </main>
       <Footer />
     </div>

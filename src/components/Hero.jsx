@@ -1,59 +1,37 @@
-import heroImg from '../assets/hero.jpeg'
-import { FaArrowRight } from 'react-icons/fa'
+import heroImg from '../assets/hero-editorial.jpg'
+import { ArrowRight } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
 function Hero() {
   return (
-    <section className="w-full relative flex items-center justify-center min-h-[340px] sm:min-h-[420px] md:min-h-[520px] bg-white overflow-hidden">
-      {/* Imagen de fondo */}
+    <section className="relative w-full aspect-[16/8.5] min-h-[480px] max-h-[78vh] overflow-hidden bg-ink">
       <img
         src={heroImg}
-        alt="Oferta CalzaOro"
-        className="absolute inset-0 w-full h-full object-cover object-center z-0 transition-transform duration-700 hover:scale-105"
-        style={{ minHeight: 340, maxHeight: 600 }}
+        alt="Colección CalzaOro"
+        className="absolute inset-0 h-full w-full object-cover object-[center_15%]"
       />
-      {/* Overlay con gradiente más sofisticado */}
-      <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/40 to-black/20 z-10" />
-      {/* Contenido alineado a la izquierda y sobre la zona oscura */}
-      <div className="relative z-20 flex flex-col items-start justify-center h-full px-6 py-16 max-w-xl"
-        style={{ marginLeft: 'max(2rem, 5vw)' }}
-      >
-        {/* Badge de oferta con efecto de brillo */}
-        <div className="relative mb-4">
-          <span className="text-2xl sm:text-3xl md:text-4xl font-black text-white drop-shadow-2xl mb-2 tracking-widest uppercase bg-gradient-to-r from-gold via-yellow-400 to-gold bg-clip-text text-transparent animate-pulse">
-            HASTA 50% OFF
-          </span>
-          <div className="absolute inset-0 bg-gradient-to-r from-gold/20 via-yellow-400/20 to-gold/20 blur-xl -z-10"></div>
-        </div>
-        
-        {/* Badge de temporada con borde dorado */}
-        <span className="bg-white/95 backdrop-blur-sm text-black font-bold text-lg sm:text-xl px-4 py-2 rounded-full mb-3 shadow-2xl border-2 border-gold/30 transform hover:scale-105 transition-all duration-300">
-          OFERTAS DE FINAL DE TEMPORADA
-        </span>
-        
-        {/* Descripción con mejor contraste */}
-        <div className="bg-white/90 backdrop-blur-sm text-black text-base sm:text-lg px-4 py-3 rounded-2xl mb-4 shadow-xl border border-gold/20 max-w-xl">
-          <p className="font-medium leading-relaxed">
-            Tus estilos favoritos, ahora con precios especiales.<br />
-            <span className="font-bold text-gold">¡Corre por tus imprescindibles con HASTA 50% OFF!</span>
-          </p>
-        </div>
-        
-        {/* Botón con efectos mejorados */}
-        <a
-          href="#categorias"
-          className="group inline-flex items-center gap-3 bg-gradient-to-r from-gold to-yellow-500 border-2 border-gold text-black font-bold px-8 py-4 rounded-full shadow-2xl hover:shadow-gold/50 hover:scale-105 transition-all duration-300 text-base mt-2 transform hover:-translate-y-1"
+      <div className="absolute inset-0 bg-black/55 md:bg-transparent md:bg-gradient-to-r md:from-black/80 md:via-black/45 md:to-transparent" />
+
+      <div className="relative z-10 flex h-full flex-col justify-end px-6 pb-12 sm:px-12 sm:pb-16 lg:justify-center lg:px-20 lg:pb-0">
+        <p className="mb-4 text-xs font-semibold uppercase tracking-[0.2em] text-[#E6C785]">
+          Final de temporada
+        </p>
+        <h1 className="max-w-xl font-serif text-5xl font-medium leading-[0.95] tracking-tight text-white drop-shadow-sm sm:text-6xl md:text-7xl">
+          Hasta 50% off
+        </h1>
+        <p className="mt-5 max-w-md text-sm font-light leading-relaxed text-white/90 sm:text-base">
+          Tus estilos favoritos, ahora con precios especiales. Encuentra calzado, bolsos y accesorios de la nueva colección.
+        </p>
+        <Link
+          to="/productos"
+          className="group mt-8 inline-flex w-fit items-center gap-3 bg-white px-7 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-[#111111] transition-colors duration-300 hover:bg-[#C5A059] hover:text-white"
         >
-          <span>COMPRAR AHORA</span>
-          <FaArrowRight className="group-hover:translate-x-1 transition-transform duration-300" />
-        </a>
-      </div>
-      
-      {/* Elementos decorativos sutiles */}
-      <div className="absolute top-10 right-10 z-20 hidden lg:block">
-        <div className="w-20 h-20 bg-gold/20 rounded-full blur-xl animate-pulse"></div>
-      </div>
-      <div className="absolute bottom-20 left-20 z-20 hidden lg:block">
-        <div className="w-16 h-16 bg-yellow-400/20 rounded-full blur-xl animate-pulse delay-1000"></div>
+          Comprar ahora
+          <ArrowRight
+            className="h-4 w-4 transition-transform duration-300 ease-out group-hover:translate-x-1"
+            strokeWidth={1.5}
+          />
+        </Link>
       </div>
     </section>
   )
