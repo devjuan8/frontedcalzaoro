@@ -112,7 +112,7 @@ function PaginationBar({ page, pageSize, total, onPage, onPageSize, noun }) {
           Mostrando <span className="font-medium tabular-nums text-neutral-900">{start}–{end}</span> de <span className="font-medium tabular-nums text-neutral-900">{total}</span> {noun}
         </p>
         <select
-          className="h-8 rounded-lg border border-neutral-200 bg-white px-2 text-sm text-neutral-700 outline-none focus:ring-2 focus:ring-neutral-900/10"
+          className="h-8 rounded-lg border border-neutral-200 bg-white px-2 text-base text-neutral-700 outline-none focus:ring-2 focus:ring-neutral-900/10 md:text-sm"
           value={pageSize}
           onChange={(e) => onPageSize(Number(e.target.value))}
           aria-label="Cantidad por página"
@@ -188,7 +188,7 @@ function CategoryCombobox({ value, onChange, options, required = false }) {
           type="text"
           value={open ? query : selectedLabel}
           placeholder="Buscar categoría"
-          className="h-10 w-full rounded-lg border border-neutral-200/80 bg-white pl-9 pr-9 text-sm text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10"
+          className="h-10 w-full rounded-lg border border-neutral-200/80 bg-white pl-9 pr-9 text-base text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10 md:text-sm"
           onFocus={() => {
             setOpen(true);
             setQuery("");
@@ -730,7 +730,7 @@ function AdminDashboard() {
     setFiltroOferta("todos");
   };
 
-  const selectClass = "h-10 w-full rounded-lg border border-neutral-200/80 bg-white px-3 text-sm text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10";
+  const selectClass = "h-10 w-full rounded-lg border border-neutral-200/80 bg-white px-3 text-base text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10 md:text-sm";
 
   // Estadísticas
   const totalProductos = resumenProductos.total;
@@ -892,7 +892,7 @@ function AdminDashboard() {
                     <input
                       type="text"
                       placeholder="Buscar por nombre, referencia o descripción"
-                      className="h-10 w-full rounded-lg border border-neutral-200/80 bg-[#F9FAFB] pl-9 pr-9 text-sm text-neutral-900 outline-none transition focus:bg-white focus:ring-2 focus:ring-neutral-900/10"
+                      className="h-10 w-full rounded-lg border border-neutral-200/80 bg-[#F9FAFB] pl-9 pr-9 text-base text-neutral-900 outline-none transition focus:bg-white focus:ring-2 focus:ring-neutral-900/10 md:text-sm"
                       value={busquedaProducto}
                       onChange={(e) => setBusquedaProducto(e.target.value)}
                       aria-label="Buscar productos"
@@ -1074,7 +1074,7 @@ function AdminDashboard() {
                 <input
                   type="text"
                   placeholder="Nombre"
-                  className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10"
+                  className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-base text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10 md:text-sm"
                   value={prodData.nombre}
                   onChange={e => setProdData({ ...prodData, nombre: capitalizeFirst(e.target.value) })}
                   required
@@ -1082,7 +1082,7 @@ function AdminDashboard() {
                 <input
                   type="text"
                   placeholder="Referencia (SKU)"
-                  className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10"
+                  className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-base text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10 md:text-sm"
                   value={prodData.referencia}
                   onChange={(e) => setProdData({ ...prodData, referencia: e.target.value })}
                   required
@@ -1091,7 +1091,7 @@ function AdminDashboard() {
               
               <textarea
                 placeholder="Descripción"
-                className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10"
+                className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-base text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10 md:text-sm"
                 value={prodData.descripcion}
                 onChange={(e) => setProdData({ ...prodData, descripcion: e.target.value })}
                 rows={3}
@@ -1101,7 +1101,7 @@ function AdminDashboard() {
                 <input
                   type="number"
                   placeholder="Precio Normal"
-                  className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10"
+                  className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-base text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10 md:text-sm"
                   value={prodData.precioNormal}
                   onChange={e => setProdData({ ...prodData, precioNormal: e.target.value })}
                   required
@@ -1110,7 +1110,7 @@ function AdminDashboard() {
                 <input
                   type="number"
                   placeholder="Precio Oferta"
-                  className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10"
+                  className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-base text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10 md:text-sm"
                   value={prodData.precioOferta}
                   onChange={e => setProdData({ ...prodData, precioOferta: e.target.value })}
                   min={0}
@@ -1145,7 +1145,7 @@ function AdminDashboard() {
                     <input
                       type="number"
                       placeholder="Descuento %"
-                      className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10 w-24"
+                      className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-base text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10 md:text-sm w-24"
                       value={prodData.descuento}
                       min={0}
                       max={90}
@@ -1205,7 +1205,7 @@ function AdminDashboard() {
                 <input
                   type="text"
                   placeholder="Nombre"
-                  className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10"
+                  className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-base text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10 md:text-sm"
                   value={prodData.nombre}
                   onChange={e => setProdData({ ...prodData, nombre: capitalizeFirst(e.target.value) })}
                   required
@@ -1213,7 +1213,7 @@ function AdminDashboard() {
                 <input
                   type="text"
                   placeholder="Referencia (SKU)"
-                  className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10"
+                  className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-base text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10 md:text-sm"
                   value={prodData.referencia}
                   onChange={(e) => setProdData({ ...prodData, referencia: e.target.value })}
                   required
@@ -1222,7 +1222,7 @@ function AdminDashboard() {
               
               <textarea
                 placeholder="Descripción"
-                className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10"
+                className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-base text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10 md:text-sm"
                 value={prodData.descripcion}
                 onChange={(e) => setProdData({ ...prodData, descripcion: e.target.value })}
                 rows={3}
@@ -1232,7 +1232,7 @@ function AdminDashboard() {
                 <input
                   type="number"
                   placeholder="Precio Normal"
-                  className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10"
+                  className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-base text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10 md:text-sm"
                   value={prodData.precioNormal}
                   onChange={e => setProdData({ ...prodData, precioNormal: e.target.value })}
                   required
@@ -1241,7 +1241,7 @@ function AdminDashboard() {
                 <input
                   type="number"
                   placeholder="Precio Oferta"
-                  className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10"
+                  className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-base text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10 md:text-sm"
                   value={prodData.precioOferta}
                   onChange={e => setProdData({ ...prodData, precioOferta: e.target.value })}
                   min={0}
@@ -1276,7 +1276,7 @@ function AdminDashboard() {
                     <input
                       type="number"
                       placeholder="Descuento %"
-                      className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10 w-24"
+                      className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-base text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10 md:text-sm w-24"
                       value={prodData.descuento}
                       min={0}
                       max={90}
@@ -1329,13 +1329,13 @@ function AdminDashboard() {
                 <input
                   type="text"
                   placeholder="Nombre de la categoría"
-                  className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10"
+                  className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-base text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10 md:text-sm"
                   value={catNombre}
                   onChange={e => setCatNombre(capitalizeFirst(e.target.value))}
                   required
                 />
                 <select
-                  className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10"
+                  className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-base text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10 md:text-sm"
                   value={catPadre}
                   onChange={(e) => setCatPadre(e.target.value)}
                 >
@@ -1371,7 +1371,7 @@ function AdminDashboard() {
                           <td className="py-3 px-4">
                             {editCatId === cat._id ? (
                               <input
-                                className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-sm text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10 w-full"
+                                className="rounded-lg border border-neutral-200/80 bg-white px-3 py-2 text-base text-neutral-900 outline-none focus:ring-2 focus:ring-neutral-900/10 md:text-sm w-full"
                                 value={editCatNombre}
                                 onChange={e => setEditCatNombre(capitalizeFirst(e.target.value))}
                                 autoFocus

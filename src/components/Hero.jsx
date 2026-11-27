@@ -2,7 +2,8 @@ import heroImg from '../assets/hero-editorial.jpg'
 import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
-function Hero() {
+function Hero({ descuentoMaximo = 0 }) {
+  const hayOferta = descuentoMaximo > 0
   return (
     <section className="relative w-full aspect-[16/8.5] min-h-[480px] max-h-[78vh] overflow-hidden bg-ink">
       <img
@@ -17,10 +18,12 @@ function Hero() {
           Final de temporada
         </p>
         <h1 className="max-w-xl font-serif text-4xl font-medium leading-[0.95] tracking-tight text-white drop-shadow-sm sm:text-5xl md:text-7xl">
-          Hasta 50% off
+          {hayOferta ? `Hasta ${descuentoMaximo}% off` : 'Nueva Colección'}
         </h1>
         <p className="mt-5 max-w-md text-sm font-light leading-relaxed text-white/90 sm:text-base">
-          Tus estilos favoritos, ahora con precios especiales. Encuentra calzado, bolsos y accesorios de la nueva colección.
+          {hayOferta
+            ? 'Tus estilos favoritos, ahora con precios especiales. Encuentra calzado, bolsos y accesorios de la nueva colección.'
+            : 'Tus estilos favoritos con precios especiales. Calzado, bolsos y accesorios con envío a todo el país.'}
         </p>
         <Link
           to="/productos"

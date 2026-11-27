@@ -1,26 +1,37 @@
 import React, { useState, useEffect } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import Navbar from './components/Navbar'
 import Hero from './components/Hero'
 import Footer from './components/Footer'
 import CategoryCard from './components/CategoryCard'
-import CategoryLanding, { ProductCard } from './components/CategoryLanding'
+import CategoryLanding from './components/CategoryLanding'
 import ValueStrip from './components/ValueStrip'
 import Catalogo from './pages/Catalogo'
 import HomeSections from './components/HomeSections'
+import ProductDetail from './pages/ProductDetail'
 import logo from './assets/logo.png'
+
+function porcentajeDescuento(producto) {
+  const base = Number(producto?.precioNormal) || 0
+  const oferta = Number(producto?.precioOferta) || 0
+  if (!base || oferta <= 0 || oferta >= base) return 0
+  const guardado = Number(producto.descuento)
+  if (guardado > 0 && guardado <= 100) return Math.round(guardado)
+  return Math.round((1 - oferta / base) * 100)
+}
+
 function App() {
   const location = useLocation()
   const navigate = useNavigate()
   const enCatalogo = location.pathname === '/productos'
+  const detalleMatch = useMatch('/producto/:id')
   const [selectedCategory, setSelectedCategory] = useState(null)
   const [categorias, setCategorias] = useState([])
   const [categoriaTree, setCategoriaTree] = useState({})
   const [mainCategories, setMainCategories] = useState([])
   const [productos, setProductos] = useState([])
   const [showInfoModal, setShowInfoModal] = useState(true)
-  const [productoDetalle, setProductoDetalle] = useState(null)
   const [datosListos, setDatosListos] = useState(false)
 
   // Cargar datos de la API
@@ -186,29 +197,10 @@ function App() {
   }
 
   const abrirProducto = (product) => {
-    const catId = product?.categoria?._id || product?.categoria
-    const chain = []
-    const vistos = new Set()
-    let actual = categorias.find(cat => String(cat._id) === String(catId))
-    while (actual && !vistos.has(String(actual._id))) {
-      vistos.add(String(actual._id))
-      chain.unshift(actual)
-      actual = actual.padre ? categorias.find(cat => String(cat._id) === String(actual.padre)) : null
-    }
-    const raiz = mainCategories.find(cat => String(cat._id) === String(chain[0]?._id))
-    if (raiz) {
-      const sub = chain[1]
-        ? raiz.subcategories?.find(item => String(item._id) === String(chain[1]._id)) || { _id: chain[1]._id, nombre: chain[1].nombre, subcategories: [] }
-        : null
-      const subsub = chain[2] && sub
-        ? (sub.subcategories || []).find(item => String(item._id) === String(chain[2]._id)) || { _id: chain[2]._id, nombre: chain[2].nombre }
-        : null
-      if (sub && subsub) handleCategoryNav(raiz, sub, subsub)
-      else if (sub) handleCategoryNav(raiz, sub)
-      else handleCategoryNav(raiz)
-    }
+    const id = product?._id || product?.id
+    if (!id) return
     setShowInfoModal(false)
-    setProductoDetalle(product)
+    navigate(`/producto/${id}`)
   }
 
   const mapaCategorias = Object.fromEntries(categorias.map(cat => [cat._id, cat]))
@@ -216,7 +208,7 @@ function App() {
   return (
     <div className="bg-white min-h-screen flex flex-col">
       {/* Modal informativo al ingresar */}
-      {showInfoModal && !enCatalogo && (
+      {showInfoModal && !enCatalogo && !detalleMatch && (
         <div className="fixed inset-0 z-[10002] flex items-center justify-center bg-black/50 px-4 animate-fade-in-up">
           <div className="relative flex w-full max-w-sm flex-col items-center bg-white px-8 py-10">
             <button
@@ -228,7 +220,7 @@ function App() {
               ×
             </button>
             <img src={logo} alt="CalzaOro" className="mb-5 h-16 w-16 object-contain" />
-            <p className="text-[11px] uppercase tracking-[0.28em] text-gold">CalzaOro</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#9A742E]">CalzaOro</p>
             <h2 className="mt-2 text-center font-serif text-4xl font-medium text-ink">
               Cómo comprar
             </h2>
@@ -246,16 +238,14 @@ function App() {
         </div>
       )}
       <Navbar onCategoryNav={handleCategoryNav} onOpenProduct={abrirProducto} />
-      {productoDetalle && (
-        <ProductCard
-          product={productoDetalle}
-          categoriasMap={mapaCategorias}
-          modalOnly
-          onCloseDetail={() => setProductoDetalle(null)}
-        />
-      )}
       <main className="flex-1 pt-24 sm:pt-[104px]">
-        {enCatalogo ? (
+        {detalleMatch ? (
+          <ProductDetail
+            productoId={detalleMatch.params.id}
+            productos={productos}
+            categoriasMap={mapaCategorias}
+          />
+        ) : enCatalogo ? (
           <Catalogo
             productos={productos}
             categorias={categorias}
@@ -265,14 +255,16 @@ function App() {
           />
         ) : (
         <>
-        <Hero />
+        <Hero descuentoMaximo={productos.reduce((max, producto) => (
+          producto.activa === false ? max : Math.max(max, porcentajeDescuento(producto))
+        ), 0)} />
         <ValueStrip />
         <section id="categorias" className="scroll-mt-28 bg-white">
         <div className="mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-10 lg:py-14 xl:px-12 2xl:max-w-[1600px]">
           {!selectedCategory ? (
             <>
               <div className="mb-12 md:mb-16">
-                <p className="text-[11px] font-medium uppercase tracking-[0.32em] text-gold">Colección</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.32em] text-[#9A742E]">Colección</p>
                 <h2 className="mt-3 font-serif text-4xl font-medium text-ink md:text-6xl">
                   Categorías
                 </h2>
@@ -290,8 +282,8 @@ function App() {
                       subIds.push(ssub._id)
                     })
                   })
-                  const catProducts = productos.filter(p => p.categoria && subIds.includes(p.categoria._id) && p.imagen)
-                  const images = catProducts.map(p => p.imagen)
+                  const catProducts = productos.filter(p => p.categoria && subIds.includes(p.categoria._id) && p.activa !== false)
+                  const images = catProducts.filter(p => p.imagen).map(p => p.imagen)
                   return (
                     <div
                       key={cat._id}
@@ -303,9 +295,9 @@ function App() {
                     >
                       <CategoryCard
                         name={cat.nombre}
-                        subcategories={cat.subcategories}
                         description={`Explora nuestra colección de ${cat.nombre.toLowerCase()}`}
                         images={images}
+                        total={catProducts.length}
                         cargando={!datosListos}
                       />
                     </div>

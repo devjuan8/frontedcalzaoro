@@ -344,6 +344,14 @@ function HomeSections({ productos, categorias, mainCategories, categoriasMap, ca
     },
   ]
 
+  const descuentoMaximo = activos.reduce((max, producto) => {
+    const base = Number(producto.precioNormal) || 0
+    const oferta = Number(producto.precioOferta) || 0
+    if (!base || oferta <= 0 || oferta >= base) return max
+    const guardado = Number(producto.descuento)
+    const porcentaje = guardado > 0 && guardado <= 100 ? Math.round(guardado) : Math.round((1 - oferta / base) * 100)
+    return Math.max(max, porcentaje)
+  }, 0)
   const consulta = `https://api.whatsapp.com/send?phone=${WHATSAPP}&text=${encodeURIComponent(MENSAJE_SEPARADO)}`
 
   return (
@@ -361,7 +369,7 @@ function HomeSections({ productos, categorias, mainCategories, categoriasMap, ca
       <section className="bg-white">
         <div className="mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-10 lg:py-14 xl:px-12 2xl:max-w-[1600px]">
         <div className="mb-8">
-          <p className="text-[11px] font-medium uppercase tracking-[0.32em] text-[#C5A059]">Acceso rápido</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.32em] text-[#9A742E]">Acceso rápido</p>
           <h2 className="mt-3 font-serif text-4xl font-medium text-[#111111] md:text-5xl">Compra por estilo</h2>
         </div>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -375,7 +383,7 @@ function HomeSections({ productos, categorias, mainCategories, categoriasMap, ca
               <div className="relative isolate flex aspect-[4/3] items-center justify-center overflow-hidden border border-[#E6E0D6] bg-[#F4F1EC] p-6 transition-colors duration-300 group-hover:border-[#C5A059]">
                 {estilo.total > 0 && (
                   <span className="absolute right-3 top-3 z-10 bg-white px-2 py-1 text-[10px] font-medium uppercase tracking-[0.14em] text-[#111111]">
-                    {estilo.total} productos
+                    {estilo.total} {estilo.total === 1 ? 'producto' : 'productos'}
                   </span>
                 )}
                 <FotoEstilo src={estilo.foto} alt={estilo.nombre} />
@@ -396,8 +404,8 @@ function HomeSections({ productos, categorias, mainCategories, categoriasMap, ca
       <Carrusel
         titulo="Ofertas destacadas"
         tono="oscuro"
-        extra={<p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#E6C785]">Hasta 50% off</p>}
-        enlace="/productos?orden=oferta"
+        extra={descuentoMaximo > 0 ? <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#E6C785]">Hasta {descuentoMaximo}% off</p> : null}
+        enlace="/productos?oferta=true"
         textoEnlace="Ver ofertas"
         items={ofertas}
         categoriasMap={categoriasMap}
@@ -407,7 +415,7 @@ function HomeSections({ productos, categorias, mainCategories, categoriasMap, ca
       <section className="border-y border-neutral-200/70 bg-[#F8F7F4] py-10 lg:py-14">
         <div className="mx-auto grid w-full max-w-[1440px] items-center gap-10 px-4 sm:px-6 md:grid-cols-2 md:gap-16 lg:px-10 xl:px-12 2xl:max-w-[1600px]">
           <div>
-            <p className="text-[11px] font-medium uppercase tracking-[0.32em] text-[#C5A059]">CalzaOro</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.32em] text-[#9A742E]">CalzaOro</p>
             <h2 className="mt-3 font-serif text-4xl font-medium leading-tight text-[#111111] md:text-5xl">
               Reserva tu estilo con nuestro Sistema de Separado
             </h2>

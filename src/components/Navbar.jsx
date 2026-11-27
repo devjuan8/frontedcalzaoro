@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useFavorites } from '../context/FavoritesContext'
 import { useCart } from '../context/CartContext'
 import logo from '../assets/logo.png'
@@ -22,8 +22,30 @@ import {
 
 const iconProps = { strokeWidth: 1.5, className: 'h-[18px] w-[18px]' }
 
+function tokenVigente() {
+  const token = localStorage.getItem('token')
+  if (!token) return false
+  try {
+    const cuerpo = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+    const relleno = cuerpo + '='.repeat((4 - (cuerpo.length % 4)) % 4)
+    const datos = JSON.parse(atob(relleno))
+    if (!datos.exp || datos.exp * 1000 <= Date.now()) {
+      localStorage.removeItem('token')
+      return false
+    }
+    return true
+  } catch {
+    localStorage.removeItem('token')
+    return false
+  }
+}
+
 function Navbar({ onCategoryNav, onOpenProduct }) {
   const location = useLocation()
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const ofertasActivas = location.pathname === '/productos' && params.get('oferta') === 'true'
+  const todosActivo = location.pathname === '/productos' && !ofertasActivas
   const [open, setOpen] = useState(false)
   const [mobileMenuLevel, setMobileMenuLevel] = useState('main')
   const [mobileSelectedCat, setMobileSelectedCat] = useState(null)
@@ -278,21 +300,8 @@ function Navbar({ onCategoryNav, onOpenProduct }) {
     setSearch('')
     setSearchOpen(false)
     setOpen(false)
-
-    if (product.categoria) {
-      const categoria = categoriaTree[product.categoria._id]
-      if (categoria) {
-        const categoriaPadre = categorias.find(cat => cat._id === categoria.padre)
-        if (categoriaPadre) {
-          onCategoryNav(
-            { _id: categoriaPadre._id, nombre: categoriaPadre.nombre },
-            { _id: categoria._id, nombre: categoria.nombre }
-          )
-        } else {
-          onCategoryNav({ _id: categoria._id, nombre: categoria.nombre })
-        }
-      }
-    }
+    const id = product?._id || product?.id
+    if (id) navigate(`/producto/${id}`)
   }
 
   const handleWhatsAppClick = async (e) => {
@@ -317,6 +326,14 @@ function Navbar({ onCategoryNav, onOpenProduct }) {
       console.error('Error al registrar venta:', error)
       window.open(cartWppUrl, '_blank')
     }
+  }
+
+  const abrirAdmin = () => {
+    if (tokenVigente()) {
+      window.location.href = '/admin'
+      return
+    }
+    setShowLogin(true)
   }
 
   const handleLogin = async (e) => {
@@ -522,10 +539,19 @@ function Navbar({ onCategoryNav, onOpenProduct }) {
             <li className="flex items-center">
               <Link
                 to="/productos"
-                className={`bg-transparent px-3 py-2 text-[11px] font-medium uppercase tracking-[0.18em] transition-colors duration-300 ${location.pathname === '/productos' ? 'text-gold' : 'text-ink hover:text-gold'}`}
+                className={`bg-transparent px-3 py-2 text-[11px] font-medium uppercase tracking-[0.18em] transition-colors duration-300 ${todosActivo ? 'font-semibold text-[#9A742E]' : 'text-ink hover:text-[#9A742E]'}`}
                 onClick={() => setHovered(null)}
               >
                 Todos
+              </Link>
+            </li>
+            <li className="flex items-center">
+              <Link
+                to="/productos?oferta=true"
+                className={`bg-transparent px-3 py-2 text-[11px] font-medium uppercase tracking-[0.18em] transition-colors duration-300 ${ofertasActivas ? 'font-semibold text-[#9A742E]' : 'text-ink hover:text-[#9A742E]'}`}
+                onClick={() => setHovered(null)}
+              >
+                Ofertas
               </Link>
             </li>
           </ul>
@@ -571,8 +597,8 @@ function Navbar({ onCategoryNav, onOpenProduct }) {
             <button
               type="button"
               className="hidden bg-transparent p-2 text-ink transition-colors duration-300 ease-out hover:text-gold sm:inline-flex"
-              onClick={() => setShowLogin(true)}
-              aria-label="Iniciar sesión"
+              onClick={abrirAdmin}
+              aria-label={tokenVigente() ? 'Ir al panel' : 'Iniciar sesión'}
             >
               <User {...iconProps} />
             </button>
@@ -597,7 +623,7 @@ function Navbar({ onCategoryNav, onOpenProduct }) {
                 ref={searchInputRef}
                 type="text"
                 placeholder="Buscar productos"
-                className="w-full bg-transparent text-sm font-light tracking-wide text-ink outline-none placeholder:text-neutral-400"
+                className="w-full bg-transparent text-base font-light tracking-wide text-ink outline-none placeholder:text-neutral-400 md:text-sm"
                 value={search}
                 onChange={handleSearchChange}
                 onFocus={() => search && setShowSearchResults(true)}
@@ -652,7 +678,7 @@ function Navbar({ onCategoryNav, onOpenProduct }) {
               <input
                 type="text"
                 placeholder="Buscar productos"
-                className="w-full bg-transparent text-sm outline-none placeholder:text-neutral-400"
+                className="w-full bg-transparent text-base outline-none placeholder:text-neutral-400 md:text-sm"
                 value={search}
                 onChange={handleSearchChange}
                 onFocus={() => search && setShowSearchResults(true)}
@@ -704,10 +730,19 @@ function Navbar({ onCategoryNav, onOpenProduct }) {
                 <li className="border-b border-black/[0.06]">
                   <Link
                     to="/productos"
-                    className="block py-4 text-[13px] font-medium uppercase tracking-[0.16em]"
+                    className={`block py-4 text-[13px] font-medium uppercase tracking-[0.16em] ${todosActivo ? 'font-semibold text-[#9A742E]' : ''}`}
                     onClick={closeMobile}
                   >
                     Todos
+                  </Link>
+                </li>
+                <li className="border-b border-black/[0.06]">
+                  <Link
+                    to="/productos?oferta=true"
+                    className={`block py-4 text-[13px] font-medium uppercase tracking-[0.16em] ${ofertasActivas ? 'font-semibold text-[#9A742E]' : ''}`}
+                    onClick={closeMobile}
+                  >
+                    Ofertas
                   </Link>
                 </li>
               </ul>
@@ -790,7 +825,7 @@ function Navbar({ onCategoryNav, onOpenProduct }) {
               <Heart strokeWidth={1.5} className="h-5 w-5" />
               {favorites.length > 0 && <span className="absolute -right-2 -top-2 bg-ink px-1 text-[9px] text-white">{favorites.length}</span>}
             </button>
-            <button type="button" className="bg-transparent text-ink" onClick={() => { closeMobile(); setShowLogin(true) }} aria-label="Iniciar sesión">
+            <button type="button" className="bg-transparent text-ink" onClick={() => { closeMobile(); abrirAdmin() }} aria-label={tokenVigente() ? 'Ir al panel' : 'Iniciar sesión'}>
               <User strokeWidth={1.5} className="h-5 w-5" />
             </button>
           </div>
@@ -838,7 +873,7 @@ function Navbar({ onCategoryNav, onOpenProduct }) {
                           <div className="mt-2 flex items-baseline gap-2">
                             <span className="text-sm font-semibold text-ink">${price?.toLocaleString('es-CO')}</span>
                             {onSale && (
-                              <span className="text-xs text-neutral-400 line-through">${item.precioNormal?.toLocaleString('es-CO')}</span>
+                              <span className="text-xs text-neutral-500 line-through">${item.precioNormal?.toLocaleString('es-CO')}</span>
                             )}
                           </div>
                           <button
@@ -907,7 +942,8 @@ function Navbar({ onCategoryNav, onOpenProduct }) {
                       className="flex min-w-0 flex-1 items-center gap-4 bg-transparent text-left"
                       onClick={() => {
                         setShowFavorites(false)
-                        onOpenProduct?.(item)
+                        const id = item?._id || item?.id
+                        if (id) navigate(`/producto/${id}`)
                       }}
                     >
                       <span className="isolate h-16 w-14 shrink-0 overflow-hidden bg-[#F6F6F6] transition-colors duration-300 group-hover:bg-[#EFEFEF]">
@@ -951,7 +987,7 @@ function Navbar({ onCategoryNav, onOpenProduct }) {
             <input
               type="input"
               placeholder="Correo"
-              className="mt-8 w-full border-0 border-b border-black/15 bg-transparent py-2 text-sm outline-none"
+              className="mt-8 w-full border-0 border-b border-black/15 bg-transparent py-2 text-base outline-none md:text-sm"
               value={loginData.email}
               onChange={e => setLoginData({ ...loginData, email: e.target.value.toLowerCase() })}
               required
@@ -959,7 +995,7 @@ function Navbar({ onCategoryNav, onOpenProduct }) {
             <input
               type="password"
               placeholder="Contraseña"
-              className="mt-4 w-full border-0 border-b border-black/15 bg-transparent py-2 text-sm outline-none"
+              className="mt-4 w-full border-0 border-b border-black/15 bg-transparent py-2 text-base outline-none md:text-sm"
               value={loginData.password}
               onChange={e => setLoginData({ ...loginData, password: e.target.value })}
               required

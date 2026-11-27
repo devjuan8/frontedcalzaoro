@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Loader2, Search } from 'lucide-react'
+import { LayoutGrid, Loader2, Search, Square } from 'lucide-react'
 import { ProductCard } from '../components/CategoryLanding'
 
 const LOTE = 20
@@ -18,6 +18,12 @@ function precioActual(producto) {
     return producto.precioOferta
   }
   return producto.precioNormal || 0
+}
+
+function enOferta(producto) {
+  const base = Number(producto.precioNormal) || 0
+  const oferta = Number(producto.precioOferta) || 0
+  return Boolean(producto.esOferta && oferta > 0 && oferta < base)
 }
 
 function idsDeRama(raizId, categorias) {
@@ -42,10 +48,12 @@ function idsDeRama(raizId, categorias) {
 
 function Catalogo({ productos, categorias, categoriasMap, familias, cargando }) {
   const [params] = useSearchParams()
+  const soloOferta = params.get('oferta') === 'true'
   const [busqueda, setBusqueda] = useState('')
   const [orden, setOrden] = useState('recientes')
   const [familia, setFamilia] = useState('todos')
   const [visibleCount, setVisibleCount] = useState(LOTE)
+  const [vista, setVista] = useState('dos')
   const [cargandoMas, setCargandoMas] = useState(false)
   const sentinelRef = useRef(null)
   const cargandoMasRef = useRef(false)
@@ -55,9 +63,15 @@ function Catalogo({ productos, categorias, categoriasMap, familias, cargando }) 
   }, [])
 
   useEffect(() => {
+    if (params.get('oferta') === 'true') {
+      setOrden((actual) => (actual === 'oferta' ? actual : 'oferta'))
+      return
+    }
     const ordenUrl = params.get('orden')
     if (['recientes', 'precio-asc', 'precio-desc', 'oferta'].includes(ordenUrl)) {
       setOrden((actual) => (actual === ordenUrl ? actual : ordenUrl))
+    } else {
+      setOrden((actual) => (actual === 'recientes' ? actual : 'recientes'))
     }
   }, [params])
 
@@ -65,7 +79,7 @@ function Catalogo({ productos, categorias, categoriasMap, familias, cargando }) 
     setVisibleCount(LOTE)
     setCargandoMas(false)
     cargandoMasRef.current = false
-  }, [busqueda, orden, familia])
+  }, [busqueda, orden, familia, soloOferta])
 
   const idsFamilia = useMemo(() => {
     if (familia === 'todos') return null
@@ -76,6 +90,7 @@ function Catalogo({ productos, categorias, categoriasMap, familias, cargando }) 
     const q = normalizar(busqueda.trim())
     const lista = productos.filter((producto) => {
       if (!producto.activa) return false
+      if (soloOferta && !enOferta(producto)) return false
       if (idsFamilia && !idsFamilia.has(String(producto.categoria?._id))) return false
       if (!q) return true
       return normalizar(producto.nombre).includes(q) || normalizar(producto.referencia).includes(q)
@@ -87,7 +102,7 @@ function Catalogo({ productos, categorias, categoriasMap, familias, cargando }) 
       copia.sort((a, b) => Number(Boolean(b.esOferta)) - Number(Boolean(a.esOferta)) || precioActual(a) - precioActual(b))
     }
     return copia
-  }, [productos, busqueda, orden, idsFamilia])
+  }, [productos, busqueda, orden, idsFamilia, soloOferta])
 
   const visibles = useMemo(() => filtrados.slice(0, visibleCount), [filtrados, visibleCount])
   const quedan = visibles.length < filtrados.length
@@ -115,10 +130,10 @@ function Catalogo({ productos, categorias, categoriasMap, familias, cargando }) 
   }, [cargandoMas])
 
   return (
-    <section className="mx-auto w-full max-w-[1440px] px-4 py-10 sm:px-6 lg:px-10 lg:py-14 xl:px-12 2xl:max-w-[1600px]">
-      <p className="text-[11px] font-medium uppercase tracking-[0.32em] text-[#C5A059]">Colección</p>
+    <section className="mx-auto w-full max-w-[1440px] px-3 py-10 sm:px-6 lg:px-10 lg:py-14 xl:px-12 2xl:max-w-[1600px]">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.32em] text-[#9A742E]">Colección</p>
       <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
-        <h1 className="font-serif text-4xl font-medium text-[#111111] md:text-6xl">Todos los productos</h1>
+        <h1 className="font-serif text-4xl font-medium text-[#111111] md:text-6xl">{soloOferta ? 'Ofertas' : 'Todos los productos'}</h1>
         <p className="pb-1 text-sm text-neutral-400">
           {cargando ? 'Cargando…' : `${filtrados.length} ${filtrados.length === 1 ? 'producto' : 'productos'}`}
         </p>
@@ -132,7 +147,7 @@ function Catalogo({ productos, categorias, categoriasMap, familias, cargando }) 
             value={busqueda}
             onChange={(event) => setBusqueda(event.target.value)}
             placeholder="Buscar por nombre o referencia"
-            className="w-full bg-transparent text-sm text-[#111111] outline-none placeholder:text-neutral-400"
+            className="w-full bg-transparent text-base text-[#111111] outline-none placeholder:text-neutral-400 md:text-sm"
           />
         </label>
         <label className="flex items-center gap-3 text-[11px] uppercase tracking-[0.16em] text-neutral-500">
@@ -140,7 +155,7 @@ function Catalogo({ productos, categorias, categoriasMap, familias, cargando }) 
           <select
             value={orden}
             onChange={(event) => setOrden(event.target.value)}
-            className="h-10 bg-transparent text-sm normal-case tracking-normal text-[#111111] outline-none"
+            className="h-10 bg-transparent text-base normal-case tracking-normal text-[#111111] outline-none md:text-sm"
           >
             <option value="recientes">Más recientes</option>
             <option value="precio-asc">Menor precio</option>
@@ -150,7 +165,28 @@ function Catalogo({ productos, categorias, categoriasMap, familias, cargando }) 
         </label>
       </div>
 
-      <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
+      <div className="mt-4 flex justify-end gap-1 md:hidden" role="group" aria-label="Vista de productos">
+        <button
+          type="button"
+          aria-label="Dos columnas"
+          aria-pressed={vista === 'dos'}
+          onClick={() => setVista('dos')}
+          className={`flex h-10 w-10 items-center justify-center rounded-md border transition-colors ${vista === 'dos' ? 'border-[#111111] bg-[#111111] text-white' : 'border-neutral-300 bg-white text-[#111111]'}`}
+        >
+          <LayoutGrid className="h-4 w-4" strokeWidth={1.5} />
+        </button>
+        <button
+          type="button"
+          aria-label="Una columna"
+          aria-pressed={vista === 'una'}
+          onClick={() => setVista('una')}
+          className={`flex h-10 w-10 items-center justify-center rounded-md border transition-colors ${vista === 'una' ? 'border-[#111111] bg-[#111111] text-white' : 'border-neutral-300 bg-white text-[#111111]'}`}
+        >
+          <Square className="h-4 w-4" strokeWidth={1.5} />
+        </button>
+      </div>
+
+      <div className="no-scrollbar mt-5 flex gap-2 overflow-x-auto pr-6 pb-1">
         <button
           type="button"
           onClick={() => setFamilia('todos')}
@@ -171,7 +207,7 @@ function Catalogo({ productos, categorias, categoriasMap, familias, cargando }) 
       </div>
 
       {cargando ? (
-        <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-6 lg:grid-cols-4">
+        <div className={vista === 'una' ? 'mt-8 grid grid-cols-1 gap-6 md:grid-cols-3 lg:grid-cols-4' : 'mt-8 grid grid-cols-2 gap-x-3 gap-y-5 sm:gap-6 md:grid-cols-3 lg:grid-cols-4'}>
           {Array.from({ length: 8 }, (_, i) => (
             <div key={i} className="aspect-[4/3] animate-pulse bg-[#F5F5F5]" />
           ))}
@@ -180,7 +216,7 @@ function Catalogo({ productos, categorias, categoriasMap, familias, cargando }) 
         <p className="py-20 text-center text-sm text-neutral-500">No se encontraron productos.</p>
       ) : (
         <>
-          <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-6 lg:grid-cols-4">
+          <div className={vista === 'una' ? 'mt-8 grid grid-cols-1 gap-6 md:grid-cols-3 lg:grid-cols-4' : 'mt-8 grid grid-cols-2 gap-x-3 gap-y-5 sm:gap-6 md:grid-cols-3 lg:grid-cols-4'}>
             {visibles.map((producto) => (
               <ProductCard key={producto._id} product={producto} categoriasMap={categoriasMap} />
             ))}

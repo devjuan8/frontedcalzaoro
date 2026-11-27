@@ -5,6 +5,12 @@ import mastercardImg from '../assets/mastecard.png'
 import visaImg from '../assets/visa.png'
 import addiImg from '../assets/addi-logo.png'
 
+const SOCIAL_LINKS = {
+  instagram: '',
+  facebook: '',
+  tiktok: '',
+}
+
 const payments = [
   { src: nequiImg, alt: 'Nequi' },
   { src: sistecreditoImg, alt: 'Sistecrédito' },
@@ -14,6 +20,12 @@ const payments = [
 ]
 
 function Footer() {
+  const redes = [
+    { nombre: 'Facebook', href: SOCIAL_LINKS.facebook, icono: FaFacebookF },
+    { nombre: 'Instagram', href: SOCIAL_LINKS.instagram, icono: FaInstagram },
+    { nombre: 'TikTok', href: SOCIAL_LINKS.tiktok, icono: FaTiktok },
+  ].filter((red) => typeof red.href === 'string' && /^https?:\/\//i.test(red.href.trim()))
+
   return (
     <footer className="mt-8 border-t border-black/[0.06] bg-ink text-white">
       <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 gap-8 px-4 py-16 sm:px-6 md:grid-cols-3 lg:px-10 xl:px-12 2xl:max-w-[1600px]">
@@ -58,12 +70,28 @@ function Footer() {
           <p className="mt-3 text-sm font-light leading-relaxed text-white/75">
             Calle 13 # 43A-29, Barrio Panamericano, junto a La Sevillana
           </p>
-          <p className="mt-8 text-[11px] uppercase tracking-[0.22em] text-gold">Síguenos</p>
-          <div className="mt-3 flex gap-4 text-sm text-white/80">
-            <a href="#" aria-label="Facebook" className="transition-colors duration-300 hover:text-gold"><FaFacebookF /></a>
-            <a href="#" aria-label="Instagram" className="transition-colors duration-300 hover:text-gold"><FaInstagram /></a>
-            <a href="#" aria-label="TikTok" className="transition-colors duration-300 hover:text-gold"><FaTiktok /></a>
-          </div>
+          {redes.length > 0 && (
+            <>
+              <p className="mt-8 text-[11px] uppercase tracking-[0.22em] text-gold">Síguenos</p>
+              <div className="mt-3 flex gap-4 text-sm text-white/80">
+                {redes.map((red) => {
+                  const Icono = red.icono
+                  return (
+                    <a
+                      key={red.nombre}
+                      href={red.href.trim()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={red.nombre}
+                      className="transition-colors duration-300 hover:text-gold"
+                    >
+                      <Icono />
+                    </a>
+                  )
+                })}
+              </div>
+            </>
+          )}
         </div>
       </div>
 

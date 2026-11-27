@@ -128,14 +128,14 @@ function ProductCarousel({ images, alt, cargando }) {
   )
 }
 
-function CategoryCard({ name, subcategories, description, images, cargando = false }) {
+function CategoryCard({ name, description, images, total = 0, cargando = false }) {
   return (
     <article className="group flex cursor-pointer flex-col">
       <div className="relative aspect-[4/3] overflow-hidden bg-[#F5F5F5] transition-colors duration-300 group-hover:bg-[#EFEFEF]">
         <ProductCarousel images={images} alt={name} cargando={cargando} />
-        {subcategories && subcategories.length > 0 && (
+        {total > 0 && (
           <span className="absolute left-3 top-3 bg-white/70 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.18em] text-ink backdrop-blur-md">
-            {subcategories.length} {subcategories.length === 1 ? 'línea' : 'líneas'}
+            {total} {total === 1 ? 'producto' : 'productos'}
           </span>
         )}
       </div>
@@ -145,7 +145,7 @@ function CategoryCard({ name, subcategories, description, images, cargando = fal
             {name}
           </h3>
           {description && (
-            <p className="mt-1 line-clamp-2 text-xs font-light leading-relaxed text-warm-gray">
+            <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-neutral-600">
               {description}
             </p>
           )}
